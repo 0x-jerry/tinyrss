@@ -1,0 +1,34 @@
+# GitHub Pages (Jekyll) configuration.
+# README.md is rendered as the site's landing page (index.html).
+
+title: tinyrss
+description: >-
+  A self-hosted, single-user RSS reader — one Go binary serving a JSON API and an
+  embedded Vue 3 frontend.
+theme: jekyll-theme-hacker
+show_downloads: false
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+
+plugins:
+  - jekyll-seo-tag
+
+# Only the README and docs/ assets are part of the published site; keep the
+# Go sources, the Vue app and local data out of the Jekyll build.
+exclude:
+  - .github
+  - .dockerignore
+  - .gitignore
+  - Dockerfile
+  - Makefile
+  - docker-compose.yml
+  - go.mod
+  - go.sum
+  - main.go
+  - internal
+  - web
+  - data
+  - tinyrss

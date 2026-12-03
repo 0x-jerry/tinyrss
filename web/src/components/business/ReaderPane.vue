@@ -7,10 +7,11 @@ import { useViewNav } from '../../composables/useViewNav'
 import { useApiToast } from '../../api/useApiToast'
 import { api } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
-import { renderKind } from '../../helpers'
+import { renderKind, RenderMode } from '../../helpers'
 import type { ItemDetail } from '../../types/models'
 import Button from '../shared/Button.vue'
 import EmptyState from '../shared/EmptyState.vue'
+import Select, { type SelectOption } from '../shared/Select.vue'
 import ReaderContent from './ReaderContent.vue'
 
 export interface ReaderPaneEmits {
@@ -154,8 +155,7 @@ async function toggleStar() {
   }
 }
 
-async function onModeChange(e: Event) {
-  const mode = Number((e.target as HTMLSelectElement).value)
+async function setRenderMode(mode: number) {
   if (!currentListItem.value || !feed.value) return
   try {
     await feedsTree.setRenderMode(feed.value.id, mode)
@@ -163,6 +163,16 @@ async function onModeChange(e: Event) {
     toast.fromError(err)
   }
 }
+
+const renderModeOptions: SelectOption<number>[] = [
+  { value: RenderMode.Content, label: 'Content' },
+  { value: RenderMode.Server, label: 'Server' },
+]
+
+const renderMode = computed({
+  get: () => feed.value?.render_mode ?? RenderMode.Content,
+  set: (mode) => setRenderMode(mode),
+})
 
 function openUrl() {
   const url = currentListItem.value?.url
@@ -193,16 +203,13 @@ function openUrl() {
           <Button variant="ghost" size="sm" :title="currentListItem.is_starred ? 'Unstar' : 'Star'" @click="toggleStar">
             <span aria-hidden="true" class="i-lucide-star text-[16px]" :class="{ starred: currentListItem.is_starred }" />
           </Button>
-          <select
+          <Select
+            v-model="renderMode"
             class="reader__mode"
-            :value="feed?.render_mode ?? 0"
+            :options="renderModeOptions"
             :disabled="!feed"
-            title="Render mode"
-            @change="onModeChange"
-          >
-            <option :value="0">Content</option>
-            <option :value="2">Server</option>
-          </select>
+            aria-label="Render mode"
+          />
           <Button v-if="currentListItem.url" variant="ghost" size="sm" title="Open in new window" @click="openUrl">
             <span aria-hidden="true" class="i-lucide-external-link text-[16px]" />
           </Button>
@@ -275,12 +282,7 @@ function openUrl() {
 .reader__mode {
   height: 26px;
   padding: 0 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  font-family: inherit;
   font-size: 12px;
-  color: var(--text-secondary);
 }
 .reader__msg {
   display: flex;

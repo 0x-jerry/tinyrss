@@ -11,19 +11,21 @@ import type { FetchLog } from '../../types/models'
 import Modal from '../shared/Modal.vue'
 import Button from '../shared/Button.vue'
 import DurationInput from '../shared/DurationInput.vue'
+import Select, { type SelectOption } from '../shared/Select.vue'
 
 const { feeds, theme } = useStore()
 const toast = useApiToast()
 
-const themeOptions: { mode: ThemeMode; label: string }[] = [
-  { mode: 'system', label: 'System' },
-  { mode: 'light', label: 'Light' },
-  { mode: 'dark', label: 'Dark' },
+const themeOptions: SelectOption<ThemeMode>[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
 ]
 
-function onThemeChange(event: Event) {
-  theme.setMode((event.target as HTMLSelectElement).value as ThemeMode)
-}
+const themeMode = computed({
+  get: () => theme.state.mode,
+  set: (mode) => theme.setMode(mode),
+})
 
 const open = defineModel<boolean>({ default: false })
 
@@ -210,13 +212,12 @@ function downloadText(filename: string, text: string, mime: string) {
         </div>
         <label class="theme-select">
           <span class="theme-select__label">Theme</span>
-          <select
+          <Select
+            v-model="themeMode"
             class="theme-select__control"
-            :value="theme.state.mode"
-            @change="onThemeChange"
-          >
-            <option v-for="opt in themeOptions" :key="opt.mode" :value="opt.mode">{{ opt.label }}</option>
-          </select>
+            :options="themeOptions"
+            aria-label="Theme"
+          />
         </label>
         <div class="preferences-divider"></div>
         <input
@@ -228,22 +229,12 @@ function downloadText(filename: string, text: string, mime: string) {
           @change="onImportFile"
         />
         <div class="action-grid">
-          <div class="action-card">
-            <span aria-hidden="true" class="action-card__icon i-lucide-upload" />
-            <div class="action-card__content">
-              <strong>Import an OPML file</strong>
-            </div>
-            <Button class="action-card__button" variant="ghost" :loading="importFile.isLoading" @click="openImport">
-              Import
-            </Button>
-          </div>
-          <div class="action-card">
-            <span aria-hidden="true" class="action-card__icon i-lucide-download" />
-            <div class="action-card__content">
-              <strong>Export your subscriptions</strong>
-            </div>
-            <Button class="action-card__button" variant="ghost" :loading="exportOpml.isLoading" @click="exportOpml">Export</Button>
-          </div>
+          <Button class="justify-center" variant="ghost" :loading="importFile.isLoading" @click="openImport">
+            <span aria-hidden="true" class="i-lucide-upload" /> Import OPML
+          </Button>
+          <Button class="justify-center" variant="ghost" :loading="exportOpml.isLoading" @click="exportOpml">
+            <span aria-hidden="true" class="i-lucide-download" /> Export OPML
+          </Button>
         </div>
       </section>
 
@@ -475,18 +466,6 @@ function downloadText(filename: string, text: string, mime: string) {
 }
 .theme-select__control {
   width: 140px;
-  padding: 6px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-}
-.theme-select__control:focus {
-  border-color: var(--accent);
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
 }
 .preferences-divider {
   margin-top: 12px;
@@ -522,39 +501,6 @@ function downloadText(filename: string, text: string, mime: string) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-}
-.action-card {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 5px 8px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 7px;
-  background: var(--bg-subtle);
-}
-.action-card__icon {
-  flex: none;
-  color: var(--accent);
-  font-size: 14px;
-}
-.action-card__content {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 1px;
-}
-.action-card__content strong {
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.action-card__button {
-  flex: none;
 }
 .retention-list {
   display: flex;

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useStore } from '../../store'
 import { useApiToast } from '../../api/useApiToast'
 import { api } from '../../api/endpoints'
 import { useLoading } from '../../composables/useLoading'
 import Modal from '../shared/Modal.vue'
 import Button from '../shared/Button.vue'
+import Select, { type SelectOption } from '../shared/Select.vue'
 
 export interface AddFeedModalProps {
   // A ?add_feed= URL prefills the field; the user still clicks Detect to
@@ -26,6 +27,11 @@ const siteUrl = ref('')
 const description = ref('')
 const proxyUrl = ref('')
 const folderId = ref<number | null>(null)
+
+const folderOptions = computed<SelectOption<number | null>[]>(() => [
+  { value: null, label: 'Uncategorized' },
+  ...feeds.state.folders.map((folder) => ({ value: folder.id, label: folder.name })),
+])
 
 watch(
   () => props.presetUrl,
@@ -106,12 +112,7 @@ const addFeed = useLoading(async () => {
       </label>
       <label class="field">
         <span class="field__label">Group</span>
-        <select v-model="folderId" class="field__input" aria-label="Group">
-          <option :value="null">Uncategorized</option>
-          <option v-for="folder in feeds.state.folders" :key="folder.id" :value="folder.id">
-            {{ folder.name }}
-          </option>
-        </select>
+        <Select v-model="folderId" :options="folderOptions" aria-label="Group" />
       </label>
       <div class="actions">
         <Button variant="ghost" type="button" @click="open = false">Cancel</Button>

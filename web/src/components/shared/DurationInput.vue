@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DurationUnit } from '../../helpers/duration'
+import Select, { type SelectOption } from './Select.vue'
 
 export interface DurationInputProps {
   disabled?: boolean
@@ -15,7 +16,9 @@ const emit = defineEmits<DurationInputEmits>()
 const value = defineModel<number>('value', { required: true })
 const unit = defineModel<DurationUnit>('unit', { required: true })
 
-const units: DurationUnit[] = ['seconds', 'minutes', 'hours', 'days']
+const units: SelectOption<DurationUnit>[] = (['seconds', 'minutes', 'hours', 'days'] as const).map(
+  (unit) => ({ label: unit, value: unit }),
+)
 </script>
 
 <template>
@@ -29,9 +32,7 @@ const units: DurationUnit[] = ['seconds', 'minutes', 'hours', 'days']
       :disabled="disabled"
       @change="emit('change')"
     />
-    <select v-model="unit" class="duration__select" :disabled="disabled" @change="emit('change')">
-      <option v-for="u in units" :key="u" :value="u">{{ u }}</option>
-    </select>
+    <Select v-model="unit" :options="units" :disabled="disabled" @change="emit('change')" />
   </span>
 </template>
 
@@ -52,25 +53,14 @@ const units: DurationUnit[] = ['seconds', 'minutes', 'hours', 'days']
   font-size: 12px;
   text-align: right;
 }
-.duration__input:focus,
-.duration__select:focus {
+.duration__input:focus {
   border-color: var(--accent);
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
-.duration__input:disabled,
-.duration__select:disabled {
+.duration__input:disabled {
   background: var(--bg-hover);
   cursor: wait;
   opacity: 0.65;
-}
-.duration__select {
-  padding: 6px 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 12px;
 }
 </style>

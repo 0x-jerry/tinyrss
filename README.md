@@ -6,7 +6,7 @@ and uses little memory when idle.
 <details>
 <summary>📷 Preview</summary>
 
-![TinyRSS screenshot](docs/screenshot.png)
+<img src="docs/screenshot.png" alt="TinyRSS screenshot">
 
 </details>
 

@@ -1,4 +1,4 @@
-# Tinyrss
+# TinyRSS
 
 TinyRSS is a single-user RSS reader in one Go binary. It stores data in SQLite
 and uses little memory when idle.

@@ -389,7 +389,7 @@ function downloadText(filename: string, text: string, mime: string) {
   flex: 1;
   display: flex;
   min-width: 0;
-  height: 542px;
+  height: 509px;
 }
 .intro {
   display: flex;

@@ -3,12 +3,11 @@
 TinyRSS is a single-user RSS reader in one Go binary. It stores data in SQLite
 and uses little memory when idle.
 
-<details>
-<summary>📷 Preview</summary>
+## Preview
 
-<img src="docs/screenshot.png" alt="TinyRSS screenshot">
-
-</details>
+| Desktop | Mobile: article list | Mobile: reading pane |
+| --- | --- | --- |
+| <img src="docs/home-1.webp" alt="TinyRSS on desktop: folders, unread badges and the reading pane" width="100%"> | <img src="docs/mobile-1.webp" alt="TinyRSS on a phone: article list with filters" width="100%"> | <img src="docs/mobile-2.webp" alt="TinyRSS on a phone: reading pane with previous and next article" width="100%"> |
 
 ## Features
 

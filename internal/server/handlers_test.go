@@ -100,6 +100,9 @@ func TestAuthGuard(t *testing.T) {
 	if decode[map[string]string](t, body)["error"] != "unauthorized" {
 		t.Fatalf("unexpected body %s", body)
 	}
+	if decode[map[string]string](t, body)["code"] != "unauthorized" {
+		t.Fatalf("unexpected error code %s", body)
+	}
 
 	if resp, _ := do(t, ts, "GET", "/api/feeds", "wrong", nil); resp.StatusCode != 401 {
 		t.Fatalf("wrong-token status = %d", resp.StatusCode)
@@ -107,6 +110,72 @@ func TestAuthGuard(t *testing.T) {
 	if resp, _ := do(t, ts, "GET", "/api/feeds", token, nil); resp.StatusCode != 200 {
 		t.Fatalf("valid-token status = %d", resp.StatusCode)
 	}
+}
+
+func TestAPIErrorCodes(t *testing.T) {
+	ts, _ := newTestServer(t)
+
+	type errorBody struct {
+		Error  string         `json:"error"`
+		Code   string         `json:"code"`
+		Params map[string]any `json:"params"`
+	}
+	check := func(code string, body []byte) {
+		t.Helper()
+		got := decode[errorBody](t, body)
+		if got.Code != code || got.Error == "" {
+			t.Fatalf("error body = %+v, want code %q", got, code)
+		}
+	}
+
+	resp, body := do(t, ts, "POST", "/api/feeds", token, strings.NewReader(`{}`))
+	if resp.StatusCode != 400 {
+		t.Fatalf("missing feed url status = %d", resp.StatusCode)
+	}
+	check("feed_url_required", body)
+
+	resp, body = do(t, ts, "POST", "/api/folders", token, strings.NewReader(`{"name":""}`))
+	if resp.StatusCode != 400 {
+		t.Fatalf("missing folder name status = %d", resp.StatusCode)
+	}
+	check("folder_name_required", body)
+
+	resp, body = do(t, ts, "GET", "/api/feeds/99999", token, nil)
+	if resp.StatusCode != 404 {
+		t.Fatalf("missing feed status = %d", resp.StatusCode)
+	}
+	check("feed_not_found", body)
+
+	resp, body = do(t, ts, "GET", "/api/render?item_id=0", token, nil)
+	if resp.StatusCode != 400 {
+		t.Fatalf("missing item id status = %d", resp.StatusCode)
+	}
+	check("item_id_required", body)
+
+	resp, body = do(t, ts, "POST", "/api/feeds", token, strings.NewReader(`{"feed_url":"https://example.com/rss","proxy_url":"ftp://x"}`))
+	if resp.StatusCode != 400 {
+		t.Fatalf("invalid proxy status = %d", resp.StatusCode)
+	}
+	check("proxy_invalid", body)
+	if decode[errorBody](t, body).Params["detail"] == nil {
+		t.Fatal("proxy error missing detail param")
+	}
+
+	resp, body = do(t, ts, "PUT", "/api/settings", token, strings.NewReader(`{"refresh_interval_seconds":0}`))
+	if resp.StatusCode != 400 {
+		t.Fatalf("invalid refresh interval status = %d", resp.StatusCode)
+	}
+	check("settings_refresh_interval_invalid", body)
+
+	resp, body = do(t, ts, "POST", "/api/folders", token, strings.NewReader(`{"name":"Tech"}`))
+	if resp.StatusCode != 200 {
+		t.Fatalf("create folder status = %d", resp.StatusCode)
+	}
+	resp, body = do(t, ts, "POST", "/api/folders", token, strings.NewReader(`{"name":"Tech"}`))
+	if resp.StatusCode != 409 {
+		t.Fatalf("duplicate folder status = %d", resp.StatusCode)
+	}
+	check("folder_name_conflict", body)
 }
 
 func TestFeedLifecycleAndItems(t *testing.T) {

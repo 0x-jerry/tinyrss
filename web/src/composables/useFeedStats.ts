@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { api } from '../api/endpoints'
+import { errorMessage } from '../i18n/errors'
 import type { FeedStatsResponse } from '../types/models'
 
 export function useFeedStats(initialDays = 30) {
@@ -21,7 +22,7 @@ export function useFeedStats(initialDays = 30) {
     try {
       state.data = await api.feedStats(days)
     } catch (e) {
-      state.error = e instanceof Error ? e.message : 'Could not load statistics'
+      state.error = errorMessage(e)
     } finally {
       state.loading = false
     }

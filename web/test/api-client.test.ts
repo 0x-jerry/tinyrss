@@ -46,6 +46,19 @@ describe('api client', () => {
     })
   })
 
+  it('carries the backend error code and params', async () => {
+    fakeFetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'bad proxy', code: 'proxy_invalid', params: { detail: 'ftp' } }), {
+        status: 400,
+      }),
+    )
+    await expect(request('POST', '/api/feeds', { feed_url: 'x' })).rejects.toMatchObject({
+      status: 400,
+      code: 'proxy_invalid',
+      params: { detail: 'ftp' },
+    })
+  })
+
   it('returns undefined for 204', async () => {
     fakeFetch.mockResolvedValueOnce(new Response(null, { status: 204 }))
     await expect(request('DELETE', '/api/feeds/5')).resolves.toBeUndefined()
@@ -53,7 +66,11 @@ describe('api client', () => {
 
   it('clears auth and throws on 401', async () => {
     fakeFetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 }))
-    await expect(request('GET', '/api/items')).rejects.toMatchObject({ status: 401, message: 'unauthorized' })
+    await expect(request('GET', '/api/items')).rejects.toMatchObject({
+      status: 401,
+      message: 'unauthorized',
+      code: 'unauthorized',
+    })
     expect(unauthorizedCalls).toBe(1)
   })
 

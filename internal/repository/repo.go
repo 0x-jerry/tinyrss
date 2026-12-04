@@ -22,7 +22,7 @@ func requireAffected(res sql.Result, what string) error {
 		return err
 	}
 	if n == 0 {
-		return ErrNotFound{what: what}
+		return ErrNotFound{what: what, code: what + "_not_found"}
 	}
 	return nil
 }

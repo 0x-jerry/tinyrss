@@ -5,8 +5,10 @@ import type { ThemeMode } from '../../store/theme'
 import { useApiToast } from '../../api/useApiToast'
 import { useLoading } from '../../composables/useLoading'
 import { api } from '../../api/endpoints'
-import { ApiError } from '../../api/client'
 import { durationToSeconds, formatDateTime, secondsToDuration, type DurationUnit } from '../../helpers'
+import { useI18n } from '../../i18n/useI18n'
+import { errorMessage } from '../../i18n/errors'
+import type { Locale } from '../../i18n'
 import type { FetchLog } from '../../types/models'
 import Modal from '../shared/Modal.vue'
 import Button from '../shared/Button.vue'
@@ -15,12 +17,23 @@ import Select, { type SelectOption } from '../shared/Select.vue'
 
 const { feeds, theme } = useStore()
 const toast = useApiToast()
+const { t, locale, setLocale, intlLocale } = useI18n()
 
-const themeOptions: SelectOption<ThemeMode>[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
+const themeOptions = computed<SelectOption<ThemeMode>[]>(() => [
+  { value: 'system', label: t('settings.themeSystem') },
+  { value: 'light', label: t('settings.themeLight') },
+  { value: 'dark', label: t('settings.themeDark') },
+])
+
+const languageOptions: SelectOption<Locale>[] = [
+  { value: 'en', label: 'English' },
+  { value: 'zh-CN', label: '简体中文' },
 ]
+
+const language = computed({
+  get: () => locale.value,
+  set: (value) => setLocale(value),
+})
 
 const themeMode = computed({
   get: () => theme.state.mode,
@@ -87,8 +100,8 @@ async function saveCleanupDays() {
     await api.updateSettings({ fetch_log_cleanup_seconds: seconds })
     toast.success(
       value > 0
-        ? `Auto-clean set to ${value} ${cleanupUnit.value}`
-        : 'Auto-clean off',
+        ? t('settings.autoCleanSet', { value, unit: t(`units.${cleanupUnit.value}`) })
+        : t('settings.autoCleanOff'),
     )
   } catch (e) {
     toast.fromError(e)
@@ -103,8 +116,8 @@ async function saveRenderCleanupDays() {
     await api.updateSettings({ render_cache_cleanup_seconds: seconds })
     toast.success(
       value > 0
-        ? `Render cache retention set to ${value} ${renderUnit.value}`
-        : 'Render cache never cleaned',
+        ? t('settings.renderCacheSet', { value, unit: t(`units.${renderUnit.value}`) })
+        : t('settings.renderCacheOff'),
     )
   } catch (e) {
     toast.fromError(e)
@@ -117,7 +130,7 @@ async function saveRefreshInterval() {
   const seconds = durationToSeconds(value, refreshUnit.value)
   try {
     await api.updateSettings({ refresh_interval_seconds: seconds })
-    toast.success(`Feeds auto-refresh every ${value} ${refreshUnit.value}`)
+    toast.success(t('settings.refreshIntervalSet', { value, unit: t(`units.${refreshUnit.value}`) }))
   } catch (e) {
     toast.fromError(e)
   }
@@ -129,7 +142,7 @@ async function saveRefreshGap() {
   const seconds = durationToSeconds(value, gapUnit.value)
   try {
     await api.updateSettings({ min_refresh_gap_seconds: seconds })
-    toast.success(`Minimum gap between manual refreshes: ${value} ${gapUnit.value}`)
+    toast.success(t('settings.minGapSet', { value, unit: t(`units.${gapUnit.value}`) }))
   } catch (e) {
     toast.fromError(e)
   }
@@ -141,7 +154,7 @@ async function loadLogs() {
   try {
     logs.value = await api.fetchLogs(100)
   } catch (e) {
-    logsError.value = e instanceof ApiError ? e.message : 'Could not load fetch logs'
+    logsError.value = errorMessage(e)
   } finally {
     logsLoading.value = false
   }
@@ -167,7 +180,7 @@ const importFile = useLoading(async (file: File) => {
   form.append('file', file)
   try {
     const added = await feeds.importOpmlForm(form)
-    toast.success(`Added ${added} feed${added === 1 ? '' : 's'}`)
+    toast.success(t('settings.addedFeeds', { count: added }))
   } catch (e) {
     toast.fromError(e)
   }
@@ -193,11 +206,11 @@ function downloadText(filename: string, text: string, mime: string) {
 </script>
 
 <template>
-  <Modal v-model="open" title="Settings" wide>
+  <Modal v-model="open" :title="t('settings.title')" wide>
     <div class="settings">
       <div class="intro">
         <span aria-hidden="true" class="intro__icon i-lucide-sliders-horizontal" />
-        <p class="intro__copy">Manage your subscriptions and keep fetch activity under control.</p>
+        <p class="intro__copy">{{ t('settings.intro') }}</p>
       </div>
 
       <div class="layout">
@@ -205,18 +218,27 @@ function downloadText(filename: string, text: string, mime: string) {
           <section class="section" aria-labelledby="preferences-title">
         <div class="section__heading">
           <div>
-            <h4 id="preferences-title" class="section__title">Preferences</h4>
-            <p class="section__description">Tune how TinyRSS looks and manage your subscription data.</p>
+            <h4 id="preferences-title" class="section__title">{{ t('settings.preferences') }}</h4>
+            <p class="section__description">{{ t('settings.preferencesDescription') }}</p>
           </div>
           <span aria-hidden="true" class="section__icon i-lucide-tune" />
         </div>
         <label class="theme-select">
-          <span class="theme-select__label">Theme</span>
+          <span class="theme-select__label">{{ t('settings.theme') }}</span>
           <Select
             v-model="themeMode"
             class="theme-select__control"
             :options="themeOptions"
-            aria-label="Theme"
+            :aria-label="t('settings.theme')"
+          />
+        </label>
+        <label class="theme-select">
+          <span class="theme-select__label">{{ t('common.language') }}</span>
+          <Select
+            v-model="language"
+            class="theme-select__control"
+            :options="languageOptions"
+            :aria-label="t('common.language')"
           />
         </label>
         <div class="preferences-divider"></div>
@@ -230,10 +252,10 @@ function downloadText(filename: string, text: string, mime: string) {
         />
         <div class="action-grid">
           <Button class="justify-center" variant="ghost" :loading="importFile.isLoading" @click="openImport">
-            <span aria-hidden="true" class="i-lucide-upload" /> Import OPML
+            <span aria-hidden="true" class="i-lucide-upload" /> {{ t('settings.importOpml') }}
           </Button>
           <Button class="justify-center" variant="ghost" :loading="exportOpml.isLoading" @click="exportOpml">
-            <span aria-hidden="true" class="i-lucide-download" /> Export OPML
+            <span aria-hidden="true" class="i-lucide-download" /> {{ t('settings.exportOpml') }}
           </Button>
         </div>
       </section>
@@ -241,67 +263,67 @@ function downloadText(filename: string, text: string, mime: string) {
       <section class="section" aria-labelledby="maintenance-title">
         <div class="section__heading">
           <div>
-            <h4 id="maintenance-title" class="section__title">Maintenance</h4>
-            <p class="section__description">Control the cleanup and refresh routines TinyRSS runs automatically.</p>
+            <h4 id="maintenance-title" class="section__title">{{ t('settings.maintenance') }}</h4>
+            <p class="section__description">{{ t('settings.maintenanceDescription') }}</p>
           </div>
           <span aria-hidden="true" class="section__icon i-lucide-wrench" />
         </div>
         <div class="retention-list">
           <label class="retention">
-            <span class="retention__label">Fetch logs older than</span>
+            <span class="retention__label">{{ t('settings.fetchLogsOlderThan') }}</span>
             <span class="retention__control">
               <DurationInput
                 v-model:value="cleanupValue"
                 v-model:unit="cleanupUnit"
                 :min="0"
                 :disabled="settingsLoading"
-                aria-label="Auto-clean fetch logs older than"
+                :aria-label="t('settings.fetchLogsOlderThan')"
                 @change="saveCleanupDays"
               />
             </span>
-            <span class="retention__hint">Set to 0 to keep logs indefinitely.</span>
+            <span class="retention__hint">{{ t('settings.fetchLogsHint') }}</span>
           </label>
           <label class="retention">
-            <span class="retention__label">Render cache older than</span>
+            <span class="retention__label">{{ t('settings.renderCacheOlderThan') }}</span>
             <span class="retention__control">
               <DurationInput
                 v-model:value="renderValue"
                 v-model:unit="renderUnit"
                 :min="0"
                 :disabled="settingsLoading"
-                aria-label="Auto-clean render cache older than"
+                :aria-label="t('settings.renderCacheOlderThan')"
                 @change="saveRenderCleanupDays"
               />
             </span>
-            <span class="retention__hint">Set to 0 to never clean cached articles.</span>
+            <span class="retention__hint">{{ t('settings.renderCacheHint') }}</span>
           </label>
           <label class="retention">
-            <span class="retention__label">Refresh feeds every</span>
+            <span class="retention__label">{{ t('settings.refreshFeedsEvery') }}</span>
             <span class="retention__control">
               <DurationInput
                 v-model:value="refreshValue"
                 v-model:unit="refreshUnit"
                 :min="1"
                 :disabled="settingsLoading"
-                aria-label="Auto-refresh interval"
+                :aria-label="t('settings.refreshFeedsEvery')"
                 @change="saveRefreshInterval"
               />
             </span>
-            <span class="retention__hint">Changes take effect on the next cycle.</span>
+            <span class="retention__hint">{{ t('settings.refreshFeedsHint') }}</span>
           </label>
           <label class="retention">
-            <span class="retention__label">Minimum gap between manual refreshes</span>
+            <span class="retention__label">{{ t('settings.minRefreshGap') }}</span>
             <span class="retention__control">
               <DurationInput
                 v-model:value="gapValue"
                 v-model:unit="gapUnit"
                 :min="1"
                 :disabled="settingsLoading"
-                aria-label="Minimum gap between manual refreshes"
+                :aria-label="t('settings.minRefreshGap')"
                 @change="saveRefreshGap"
               />
             </span>
-            <span class="retention__hint">Feeds refreshed within this window are skipped on a manual refresh-all.</span>
+            <span class="retention__hint">{{ t('settings.minRefreshGapHint') }}</span>
           </label>
         </div>
       </section>
@@ -312,8 +334,8 @@ function downloadText(filename: string, text: string, mime: string) {
           <section class="section section--activity" aria-labelledby="activity-title">
         <div class="section__heading">
           <div>
-            <h4 id="activity-title" class="section__title">Recent fetch activity</h4>
-            <p class="section__description">The latest attempts across all subscriptions.</p>
+            <h4 id="activity-title" class="section__title">{{ t('settings.recentActivity') }}</h4>
+            <p class="section__description">{{ t('settings.recentActivityDescription') }}</p>
           </div>
           <div class="section__tools">
             <button
@@ -324,7 +346,7 @@ function downloadText(filename: string, text: string, mime: string) {
               @click="showFailedOnly = !showFailedOnly"
             >
               <span aria-hidden="true" class="i-lucide-filter text-[13px]" />
-              Failed only
+              {{ t('settings.failedOnly') }}
             </button>
             <span aria-hidden="true" class="section__icon i-lucide-activity" />
           </div>
@@ -332,7 +354,7 @@ function downloadText(filename: string, text: string, mime: string) {
 
         <div v-if="logsLoading" class="state" aria-live="polite">
           <span aria-hidden="true" class="state__icon i-lucide-loader-circle" />
-          Loading activity…
+          {{ t('settings.loadingActivity') }}
         </div>
         <div v-else-if="logsError" class="state state--error" role="alert">
           <span aria-hidden="true" class="state__icon i-lucide-circle-alert" />
@@ -340,19 +362,19 @@ function downloadText(filename: string, text: string, mime: string) {
         </div>
         <div v-else-if="filteredLogs.length === 0" class="state">
           <span aria-hidden="true" class="state__icon i-lucide-inbox" />
-          {{ showFailedOnly ? 'No failed fetches.' : 'No fetch activity yet.' }}
+          {{ showFailedOnly ? t('settings.noFailedFetches') : t('settings.noActivity') }}
         </div>
         <ul v-else class="logs">
           <li v-for="log in filteredLogs" :key="log.id" class="log">
             <span
               class="log__dot"
               :class="{ 'log__dot--ok': log.success, 'log__dot--err': !log.success }"
-              :title="log.success ? 'Fetch succeeded' : 'Fetch failed'"
+              :title="log.success ? t('settings.fetchSucceeded') : t('settings.fetchFailed')"
             />
             <div class="log__body">
               <div class="log__head">
                 <span class="log__feed">{{ log.feed_title }}</span>
-                <span class="log__time">{{ formatDateTime(log.fetched_at) }}</span>
+                <span class="log__time">{{ formatDateTime(log.fetched_at, intlLocale) }}</span>
               </div>
               <div v-if="!log.success && log.error" class="log__error">{{ log.error }}</div>
             </div>
@@ -389,7 +411,7 @@ function downloadText(filename: string, text: string, mime: string) {
   flex: 1;
   display: flex;
   min-width: 0;
-  height: 509px;
+  height: 545px;
 }
 .intro {
   display: flex;
@@ -463,6 +485,9 @@ function downloadText(filename: string, text: string, mime: string) {
   gap: 10px;
   color: var(--text-secondary);
   font-size: 12px;
+}
+.theme-select + .theme-select {
+  margin-top: 8px;
 }
 .theme-select__control {
   width: 140px;

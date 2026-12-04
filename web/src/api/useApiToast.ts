@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import { ApiError } from './client'
+import { errorMessage } from '../i18n/errors'
 
 export interface Toast {
   id: number
@@ -25,7 +25,7 @@ export function useApiToast() {
   return {
     error: (message: string) => push('error', message),
     success: (message: string) => push('success', message),
-    fromError: (e: unknown) => push('error', e instanceof ApiError ? e.message : String(e ?? 'request failed')),
+    fromError: (e: unknown) => push('error', errorMessage(e)),
   }
 }
 

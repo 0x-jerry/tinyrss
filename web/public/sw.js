@@ -1,6 +1,6 @@
 // Caches the static app shell so an installed TinyRSS opens offline. API
 // responses are never cached: they are token-authed and change constantly.
-const CACHE = 'tinyrss-shell-v3'
+const CACHE = 'tinyrss-shell-v4'
 const SHELL = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest', '/icon.svg']
 
 async function cacheAndReturn(key, response) {

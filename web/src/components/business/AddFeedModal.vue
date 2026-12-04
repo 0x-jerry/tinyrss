@@ -4,6 +4,7 @@ import { useStore } from '../../store'
 import { useApiToast } from '../../api/useApiToast'
 import { api } from '../../api/endpoints'
 import { useLoading } from '../../composables/useLoading'
+import { useI18n } from '../../i18n/useI18n'
 import Modal from '../shared/Modal.vue'
 import Button from '../shared/Button.vue'
 import Select, { type SelectOption } from '../shared/Select.vue'
@@ -18,6 +19,7 @@ const props = defineProps<AddFeedModalProps>()
 
 const { feeds } = useStore()
 const toast = useApiToast()
+const { t } = useI18n()
 
 const open = defineModel<boolean>({ default: false })
 
@@ -29,7 +31,7 @@ const proxyUrl = ref('')
 const folderId = ref<number | null>(null)
 
 const folderOptions = computed<SelectOption<number | null>[]>(() => [
-  { value: null, label: 'Uncategorized' },
+  { value: null, label: t('common.uncategorized') },
   ...feeds.state.folders.map((folder) => ({ value: folder.id, label: folder.name })),
 ])
 
@@ -50,7 +52,7 @@ const detect = useLoading(async () => {
     if (d.feed_url) feedUrl.value = d.feed_url
     siteUrl.value = d.site_url
     description.value = d.description
-    toast.success(`Detected feed ${d.title || d.feed_url}`)
+    toast.success(t('feedForm.detected', { title: d.title || d.feed_url }))
   } catch (e) {
     toast.fromError(e)
   }
@@ -68,7 +70,7 @@ const addFeed = useLoading(async () => {
       proxy_url: proxyUrl.value.trim(),
       folder_id: folderId.value,
     })
-    toast.success('Feed added')
+    toast.success(t('feedForm.added'))
     open.value = false
     title.value = ''
     feedUrl.value = ''
@@ -83,40 +85,40 @@ const addFeed = useLoading(async () => {
 </script>
 
 <template>
-  <Modal v-model="open" title="Add feed">
+  <Modal v-model="open" :title="t('feedForm.addTitle')">
     <form class="add" @submit.prevent="addFeed">
       <label class="field">
-        <span class="field__label">Name</span>
-        <input v-model="title" class="field__input" type="text" aria-label="Feed name" />
+        <span class="field__label">{{ t('feedForm.name') }}</span>
+        <input v-model="title" class="field__input" type="text" :aria-label="t('feedForm.feedNameLabel')" />
       </label>
       <label class="field">
-        <span class="field__label">Feed URL</span>
+        <span class="field__label">{{ t('feedForm.feedUrl') }}</span>
         <div class="field__row">
-          <input v-model="feedUrl" class="field__input field__input--row" type="url" placeholder="https://example.com (site or feed URL)" aria-label="Feed URL" />
-          <Button type="button" size="sm" :loading="detect.isLoading" title="Detect feed metadata" @click="detect">
-            <span aria-hidden="true" class="i-lucide-search text-[14px]" /> Detect
+          <input v-model="feedUrl" class="field__input field__input--row" type="url" :placeholder="t('feedForm.feedUrlPlaceholder')" :aria-label="t('feedForm.feedUrlLabel')" />
+          <Button type="button" size="sm" :loading="detect.isLoading" :title="t('feedForm.detectTitle')" @click="detect">
+            <span aria-hidden="true" class="i-lucide-search text-[14px]" /> {{ t('feedForm.detect') }}
           </Button>
         </div>
       </label>
       <label class="field">
-        <span class="field__label">Site URL</span>
-        <input v-model="siteUrl" class="field__input" type="url" aria-label="Site URL" />
+        <span class="field__label">{{ t('feedForm.siteUrl') }}</span>
+        <input v-model="siteUrl" class="field__input" type="url" :aria-label="t('feedForm.siteUrlLabel')" />
       </label>
       <label class="field">
-        <span class="field__label">Description</span>
-        <textarea v-model="description" class="field__input field__input--area" rows="3" aria-label="Description" />
+        <span class="field__label">{{ t('feedForm.description') }}</span>
+        <textarea v-model="description" class="field__input field__input--area" rows="3" :aria-label="t('feedForm.descriptionLabel')" />
       </label>
       <label class="field">
-        <span class="field__label">Proxy</span>
-        <input v-model="proxyUrl" class="field__input" type="text" placeholder="http:// or socks5://host:port (optional)" aria-label="Proxy URL" />
+        <span class="field__label">{{ t('feedForm.proxy') }}</span>
+        <input v-model="proxyUrl" class="field__input" type="text" :placeholder="t('feedForm.proxyPlaceholder')" :aria-label="t('feedForm.proxyLabel')" />
       </label>
       <label class="field">
-        <span class="field__label">Group</span>
-        <Select v-model="folderId" :options="folderOptions" aria-label="Group" />
+        <span class="field__label">{{ t('feedForm.group') }}</span>
+        <Select v-model="folderId" :options="folderOptions" :aria-label="t('feedForm.groupLabel')" />
       </label>
       <div class="actions">
-        <Button variant="ghost" type="button" @click="open = false">Cancel</Button>
-        <Button variant="primary" type="submit" :loading="addFeed.isLoading">Add feed</Button>
+        <Button variant="ghost" type="button" @click="open = false">{{ t('common.cancel') }}</Button>
+        <Button variant="primary" type="submit" :loading="addFeed.isLoading">{{ t('feedForm.add') }}</Button>
       </div>
     </form>
   </Modal>

@@ -6,6 +6,7 @@ import { useStore } from '../../store'
 import { buildTree } from '../../store/feeds'
 import { useViewNav } from '../../composables/useViewNav'
 import { useApiToast } from '../../api/useApiToast'
+import { useI18n } from '../../i18n/useI18n'
 import { useFeedFolds } from '../../composables/useFeedFolds'
 import { useLoading } from '../../composables/useLoading'
 import type { Feed } from '../../types/models'
@@ -36,6 +37,7 @@ const emit = defineEmits<FeedTreeEmits>()
 const { auth, feeds } = useStore()
 const nav = useViewNav()
 const toast = useApiToast()
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { uncategorizedCollapsed, isCollapsed, toggleFolder, toggleUncategorized } = useFeedFolds()
@@ -166,7 +168,7 @@ async function doDelete() {
     } else {
       await feeds.deleteFolder(target.id)
     }
-    toast.success(target.kind === 'feed' ? 'Feed deleted' : 'Folder deleted')
+    toast.success(target.kind === 'feed' ? t('feeds.feedDeleted') : t('feeds.folderDeleted'))
     pendingDelete.value = null
   } catch (e) {
     toast.fromError(e)
@@ -214,7 +216,7 @@ function folderIcon(id: number): string {
 }
 
 function folderTitle(id: number): string {
-  return isCollapsed(id) ? 'Expand folder' : 'Collapse folder'
+  return isCollapsed(id) ? t('feeds.expandFolder') : t('feeds.collapseFolder')
 }
 
 function uncategorizedFolderIcon(): string {
@@ -222,7 +224,7 @@ function uncategorizedFolderIcon(): string {
 }
 
 function uncategorizedFolderTitle(): string {
-  return uncategorizedCollapsed.value ? 'Expand' : 'Collapse'
+  return uncategorizedCollapsed.value ? t('feeds.expand') : t('feeds.collapse')
 }
 
 async function refreshAll() {
@@ -230,7 +232,7 @@ async function refreshAll() {
   try {
     await feeds.refreshAll()
     const { failed } = feeds.state.refresh
-    toast.success(failed > 0 ? `Feeds refreshed (${failed} failed)` : 'Feeds refreshed')
+    toast.success(failed > 0 ? t('feeds.refreshedFailed', { count: failed }) : t('feeds.refreshed'))
   } catch (e) {
     toast.fromError(e)
   }
@@ -240,17 +242,25 @@ const refreshPercent = computed(() => {
   const { total, done } = feeds.state.refresh
   return total > 0 ? Math.round((done / total) * 100) : 0
 })
+
+const deleteMessage = computed(() => {
+  const target = pendingDelete.value
+  if (!target) return ''
+  return t(target.kind === 'feed' ? 'feeds.deleteFeedMessage' : 'feeds.deleteFolderMessage', {
+    name: target.name,
+  })
+})
 </script>
 
 <template>
   <aside class="feeds">
     <header class="feeds__header">
-      <Button variant="ghost" size="sm" title="Close menu" class="feeds__close" @click="emit('close')">
+      <Button variant="ghost" size="sm" :title="t('feeds.closeMenu')" class="feeds__close" @click="emit('close')">
         <span aria-hidden="true" class="i-lucide-chevron-left text-[16px]" />
       </Button>
       <span class="brand"><AppMark :size="16" /> TinyRSS</span>
       <div class="feeds__actions">
-        <Button variant="ghost" size="sm" :disabled="feeds.state.refresh.running" title="Refresh all feeds" @click="refreshAll">
+        <Button variant="ghost" size="sm" :disabled="feeds.state.refresh.running" :title="t('feeds.refreshAll')" @click="refreshAll">
           <span aria-hidden="true" class="i-lucide-refresh-cw text-[16px]" :class="{ spin: feeds.state.refresh.running }" />
         </Button>
       </div>
@@ -262,31 +272,30 @@ const refreshPercent = computed(() => {
         <div class="refresh-bar__fill" :style="{ width: refreshPercent + '%' }" />
       </div>
       <span class="refresh-bar__label">
-        Refreshing {{ feeds.state.refresh.done }}/{{ feeds.state.refresh.total
-        }}<template v-if="feeds.state.refresh.currentTitle"> · {{ feeds.state.refresh.currentTitle }}</template>
+        {{ t('feeds.refreshing', { done: feeds.state.refresh.done, total: feeds.state.refresh.total }) }}<template v-if="feeds.state.refresh.currentTitle"> · {{ feeds.state.refresh.currentTitle }}</template>
       </span>
     </div>
 
     <div class="add">
-      <input v-model="search" class="add__input" placeholder="Search feeds by name" aria-label="Search feeds" />
-      <Button size="sm" title="Add feed" @click="addFeedOpen = true"><span aria-hidden="true" class="i-lucide-plus text-[16px]" /></Button>
+      <input v-model="search" class="add__input" :placeholder="t('feeds.searchPlaceholder')" :aria-label="t('feeds.searchPlaceholder')" />
+      <Button size="sm" :title="t('feeds.addFeed')" @click="addFeedOpen = true"><span aria-hidden="true" class="i-lucide-plus text-[16px]" /></Button>
     </div>
 
     <nav ref="treeRef" class="tree">
       <div v-if="feeds.state.loading && !feeds.state.feeds.length" class="tree__loading" role="status" aria-live="polite">
         <span aria-hidden="true" class="spin i-lucide-loader-circle" />
-        Loading feeds…
+        {{ t('feeds.loading') }}
       </div>
       <template v-else>
         <div class="row row--inbox" :class="{ active: nav.state.feedId === null }" @click="selectAll">
           <span aria-hidden="true" class="i-lucide-rss text-[16px]" />
-          <span class="row__label">All articles</span>
+          <span class="row__label">{{ t('feeds.allArticles') }}</span>
           <Badge :count="filteredTree.totalUnread" />
         </div>
 
         <div class="row row--inbox" :class="{ active: route.path === '/stats' }" @click="router.push('/stats')">
           <span aria-hidden="true" class="i-lucide-chart-line text-[16px]" />
-          <span class="row__label">Statistics</span>
+          <span class="row__label">{{ t('feeds.statistics') }}</span>
         </div>
 
         <section v-for="folder in filteredTree.folderNodes" :key="folder.id" class="folder">
@@ -305,10 +314,10 @@ const refreshPercent = computed(() => {
             />
             <span class="row__label">{{ folder.name }}</span>
             <Badge :count="folder.unread" />
-            <button v-if="folder.feeds.length" class="row__act" title="Rename folder" @click.stop="openRenameFolder({ id: folder.id, name: folder.name })">
+            <button v-if="folder.feeds.length" class="row__act" :title="t('feeds.renameFolder')" @click.stop="openRenameFolder({ id: folder.id, name: folder.name })">
               <span aria-hidden="true" class="i-lucide-pencil text-[13px]" />
             </button>
-            <button class="row__act row__act--danger" title="Delete folder" @click.stop="confirmDelete('folder', folder.id, folder.name)">
+            <button class="row__act row__act--danger" :title="t('feeds.deleteFolder')" @click.stop="confirmDelete('folder', folder.id, folder.name)">
               <span aria-hidden="true" class="i-lucide-trash text-[13px]" />
             </button>
           </div>
@@ -330,9 +339,9 @@ const refreshPercent = computed(() => {
                 <FeedIcon :feed="feed" :size="14" />
                 <span class="row__label row__label--clip">{{ feed.title }}</span>
                 <Badge :count="feed.unread" />
-                <span v-if="feed.fetch_error" class="feed__err" aria-label="Fetch error" />
-                <button class="row__act" title="Edit feed" @click.stop="openEdit(feed)"><span aria-hidden="true" class="i-lucide-pencil text-[13px]" /></button>
-                <button class="row__act row__act--danger" title="Delete feed" @click.stop="confirmDelete('feed', feed.id, feed.title)"><span aria-hidden="true" class="i-lucide-trash text-[13px]" /></button>
+                <span v-if="feed.fetch_error" class="feed__err" :aria-label="t('feeds.fetchError')" />
+                <button class="row__act" :title="t('feeds.editFeed')" @click.stop="openEdit(feed)"><span aria-hidden="true" class="i-lucide-pencil text-[13px]" /></button>
+                <button class="row__act row__act--danger" :title="t('feeds.deleteFeed')" @click.stop="confirmDelete('feed', feed.id, feed.title)"><span aria-hidden="true" class="i-lucide-trash text-[13px]" /></button>
               </div>
             </Tooltip>
           </div>
@@ -352,7 +361,7 @@ const refreshPercent = computed(() => {
               class="text-[16px]"
               :class="uncategorizedFolderIcon()"
             />
-            <span class="row__label">Uncategorized</span>
+            <span class="row__label">{{ t('feeds.uncategorized') }}</span>
             <Badge :count="filteredTree.uncategorizedUnread" />
           </div>
           <div v-if="expanded || !uncategorizedCollapsed" class="folder__feeds">
@@ -373,9 +382,9 @@ const refreshPercent = computed(() => {
                 <FeedIcon :feed="feed" :size="14" />
                 <span class="row__label row__label--clip">{{ feed.title }}</span>
                 <Badge :count="feed.unread" />
-                <span v-if="feed.fetch_error" class="feed__err" aria-label="Fetch error" />
-                <button class="row__act" title="Edit feed" @click.stop="openEdit(feed)"><span aria-hidden="true" class="i-lucide-pencil text-[13px]" /></button>
-                <button class="row__act row__act--danger" title="Delete feed" @click.stop="confirmDelete('feed', feed.id, feed.title)"><span aria-hidden="true" class="i-lucide-trash text-[13px]" /></button>
+                <span v-if="feed.fetch_error" class="feed__err" :aria-label="t('feeds.fetchError')" />
+                <button class="row__act" :title="t('feeds.editFeed')" @click.stop="openEdit(feed)"><span aria-hidden="true" class="i-lucide-pencil text-[13px]" /></button>
+                <button class="row__act row__act--danger" :title="t('feeds.deleteFeed')" @click.stop="confirmDelete('feed', feed.id, feed.title)"><span aria-hidden="true" class="i-lucide-trash text-[13px]" /></button>
               </div>
             </Tooltip>
           </div>
@@ -385,16 +394,16 @@ const refreshPercent = computed(() => {
 
     <footer class="feeds__footer">
       <form class="add" @submit.prevent="addFolder">
-        <input v-model="newFolderName" class="add__input" placeholder="New folder name" aria-label="New folder name" />
-        <Button size="sm" type="submit" title="Add folder" :loading="addFolder.isLoading"><span aria-hidden="true" class="i-lucide-plus text-[16px]" /></Button>
+        <input v-model="newFolderName" class="add__input" :placeholder="t('feeds.newFolderPlaceholder')" :aria-label="t('feeds.newFolderPlaceholder')" />
+        <Button size="sm" type="submit" :title="t('feeds.addFolder')" :loading="addFolder.isLoading"><span aria-hidden="true" class="i-lucide-plus text-[16px]" /></Button>
       </form>
       <div class="footer__bar">
         <Button variant="ghost" size="sm" class="logout" @click="auth.logout()">
-          <span aria-hidden="true" class="i-lucide-log-out text-[16px]" /> Log out
+          <span aria-hidden="true" class="i-lucide-log-out text-[16px]" /> {{ t('feeds.logOut') }}
         </Button>
         <div class="footer__actions">
           <span class="version" :title="`TinyRSS v${pkg.version}`">v{{ pkg.version }}</span>
-          <Button variant="ghost" size="sm" title="Settings" @click="settingsOpen = true">
+          <Button variant="ghost" size="sm" :title="t('feeds.settings')" @click="settingsOpen = true">
             <span aria-hidden="true" class="i-lucide-settings text-[16px]" />
           </Button>
         </div>
@@ -407,9 +416,9 @@ const refreshPercent = computed(() => {
     <RenameFolderModal :folder="folderToRename" v-model="renameOpen" />
     <ConfirmDialog
       v-model="confirmOpen"
-      title="Delete"
-      :message="`Delete ${pendingDelete?.kind ?? ''} “${pendingDelete?.name ?? ''}”?`"
-      confirm-text="Delete"
+      :title="t('common.delete')"
+      :message="deleteMessage"
+      :confirm-text="t('common.delete')"
       :confirm-fn="doDelete"
     />
   </aside>

@@ -9,12 +9,14 @@ import Button from '../shared/Button.vue'
 import EmptyState from '../shared/EmptyState.vue'
 import FeedIcon from '../shared/FeedIcon.vue'
 import { useApiToast } from '../../api/useApiToast'
+import { useI18n } from '../../i18n/useI18n'
 import { useLoading } from '../../composables/useLoading'
 import { nearestScrollTop } from '../../utils/scrollIntoViewNearest'
 
 const { items, feeds } = useStore()
 const nav = useViewNav()
 const toast = useApiToast()
+const { t, intlLocale } = useI18n()
 
 export interface ArticleListProps {
   /** Whether this pane is the active full-screen view (mobile screen == list). */
@@ -30,11 +32,11 @@ const props = defineProps<ArticleListProps>()
 const emit = defineEmits<ArticleListEmits>()
 
 const ITEM_HEIGHT = 64
-const filterOptions: { value: Filter; label: string; icon: string }[] = [
-  { value: 'all', label: 'All', icon: 'i-lucide-list' },
-  { value: 'unread', label: 'Unread', icon: 'i-lucide-mail-open' },
-  { value: 'starred', label: 'Starred', icon: 'i-lucide-star' },
-]
+const filterOptions = computed<{ value: Filter; label: string; icon: string }[]>(() => [
+  { value: 'all', label: t('articles.filterAll'), icon: 'i-lucide-list' },
+  { value: 'unread', label: t('articles.filterUnread'), icon: 'i-lucide-mail-open' },
+  { value: 'starred', label: t('articles.filterStarred'), icon: 'i-lucide-star' },
+])
 
 const search = ref('')
 const loadTrigger = ref<HTMLElement | null>(null)
@@ -104,16 +106,16 @@ async function toggleStar(item: Item) {
 const markAllRead = useLoading(async () => {
   try {
     await items.markAllRead()
-    toast.success('Marked all read')
+    toast.success(t('articles.markedAllRead'))
   } catch (e) {
     toast.fromError(e)
   }
 })
 
-const refreshTitle = computed(() => (nav.state.feedId != null ? 'Refresh feed' : 'Refresh all articles'))
+const refreshTitle = computed(() => (nav.state.feedId != null ? t('articles.refreshFeed') : t('articles.refreshAll')))
 
 const sortAsc = computed(() => items.state.order === 'asc')
-const sortTitle = computed(() => (sortAsc.value ? 'Sort newest first' : 'Sort oldest first'))
+const sortTitle = computed(() => (sortAsc.value ? t('articles.sortNewest') : t('articles.sortOldest')))
 
 async function toggleSort() {
   try {
@@ -129,7 +131,7 @@ const refresh = useLoading(async () => {
     try {
       await feeds.refreshFeed(feedId)
       await items.load()
-      toast.success('Feed refreshed')
+      toast.success(t('articles.feedRefreshed'))
     } catch (e) {
       toast.fromError(e)
     }
@@ -142,7 +144,7 @@ const refresh = useLoading(async () => {
     await feeds.refreshAll()
     await items.load()
     const { failed } = feeds.state.refresh
-    toast.success(failed > 0 ? `Feeds refreshed (${failed} failed)` : 'Feeds refreshed')
+    toast.success(failed > 0 ? t('feeds.refreshedFailed', { count: failed }) : t('feeds.refreshed'))
   } catch (e) {
     toast.fromError(e)
   }
@@ -168,7 +170,7 @@ function dateLabel(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   const sameYear = d.getFullYear() === new Date().getFullYear()
-  return d.toLocaleDateString(undefined, sameYear ? { month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' })
+  return d.toLocaleDateString(intlLocale.value, sameYear ? { month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' })
 }
 </script>
 
@@ -179,7 +181,7 @@ function dateLabel(iso: string): string {
         <Button
           variant="ghost"
           size="sm"
-          title="Menu"
+          :title="t('articles.menu')"
           class="artlist__menu"
           @click="emit('openFeeds')"
         >
@@ -224,9 +226,9 @@ function dateLabel(iso: string): string {
       <div class="toolbar__actions">
         <form @submit.prevent="runSearch" class="search">
           <span aria-hidden="true" class="i-lucide-search text-[14px] search__icon" />
-          <input v-model="search" class="search__input" placeholder="Search…" aria-label="Search" />
+          <input v-model="search" class="search__input" :placeholder="t('articles.searchPlaceholder')" :aria-label="t('articles.searchLabel')" />
         </form>
-        <Button variant="ghost" size="sm" title="Mark all read" :loading="markAllRead.isLoading" @click="markAllRead">
+        <Button variant="ghost" size="sm" :title="t('articles.markAllRead')" :loading="markAllRead.isLoading" @click="markAllRead">
           <span aria-hidden="true" class="i-lucide-check text-[16px]" />
         </Button>
       </div>
@@ -234,11 +236,11 @@ function dateLabel(iso: string): string {
 
     <div v-if="items.state.loading && !items.state.items.length" class="artlist__loading" role="status" aria-live="polite">
       <span aria-hidden="true" class="spin i-lucide-loader-circle" />
-      Loading articles…
+      {{ t('articles.loading') }}
     </div>
 
     <div v-else-if="!items.state.items.length" class="artlist__empty">
-      <EmptyState message="No articles here yet. Add a feed or adjust filters." />
+      <EmptyState :message="t('articles.empty')" />
     </div>
 
     <div v-else v-bind="containerProps" class="artlist__viewport">
@@ -265,8 +267,8 @@ function dateLabel(iso: string): string {
             </div>
           </div>
         </div>
-        <div v-if="hasMore" ref="loadTrigger" class="loadmore">Loading more…</div>
-        <div v-else-if="items.state.items.length && !items.state.loading" class="loadmore">No more articles</div>
+        <div v-if="hasMore" ref="loadTrigger" class="loadmore">{{ t('articles.loadingMore') }}</div>
+        <div v-else-if="items.state.items.length && !items.state.loading" class="loadmore">{{ t('articles.noMore') }}</div>
       </div>
     </div>
   </section>

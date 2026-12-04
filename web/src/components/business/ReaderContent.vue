@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { externalUrl } from '../../helpers/externalUrl'
+import { useI18n } from '../../i18n/useI18n'
 
 export interface ReaderContentProps {
   html: string
@@ -17,6 +18,7 @@ export interface ReaderContentEmits {
 
 const props = defineProps<ReaderContentProps>()
 const emit = defineEmits<ReaderContentEmits>()
+const { t } = useI18n()
 
 const root = ref<HTMLElement | null>(null)
 
@@ -59,7 +61,7 @@ watch(
           v-if="feedTitle"
           type="button"
           class="reader-content__feed"
-          title="Reveal feed in sidebar"
+          :title="t('reader.revealFeed')"
           @click="emit('feedTitleClick')"
         >
           {{ feedTitle }}

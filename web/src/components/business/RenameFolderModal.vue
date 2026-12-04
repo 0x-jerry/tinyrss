@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { useStore } from '../../store'
 import { useApiToast } from '../../api/useApiToast'
 import { useLoading } from '../../composables/useLoading'
+import { useI18n } from '../../i18n/useI18n'
 import Modal from '../shared/Modal.vue'
 import Button from '../shared/Button.vue'
 
@@ -16,6 +17,7 @@ const open = defineModel<boolean>({ default: false })
 
 const { feeds } = useStore()
 const toast = useApiToast()
+const { t } = useI18n()
 
 const name = ref('')
 
@@ -38,7 +40,7 @@ const save = useLoading(async () => {
   }
   try {
     await feeds.renameFolder(folder.id, trimmed)
-    toast.success('Folder renamed')
+    toast.success(t('folder.renamed'))
     open.value = false
   } catch (e) {
     toast.fromError(e)
@@ -47,12 +49,12 @@ const save = useLoading(async () => {
 </script>
 
 <template>
-  <Modal v-model="open" title="Rename folder">
+  <Modal v-model="open" :title="t('folder.renameTitle')">
     <form class="rename" @submit.prevent="save">
-      <input v-model="name" class="rename__input" type="text" aria-label="Folder name" />
+      <input v-model="name" class="rename__input" type="text" :aria-label="t('folder.folderName')" />
       <div class="actions">
-        <Button variant="ghost" type="button" @click="open = false">Cancel</Button>
-        <Button variant="primary" type="submit" :loading="save.isLoading">Save</Button>
+        <Button variant="ghost" type="button" @click="open = false">{{ t('common.cancel') }}</Button>
+        <Button variant="primary" type="submit" :loading="save.isLoading">{{ t('common.save') }}</Button>
       </div>
     </form>
   </Modal>

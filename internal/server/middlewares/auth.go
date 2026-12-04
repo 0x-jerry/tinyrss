@@ -36,7 +36,7 @@ func Auth(token []byte, opts ...AuthOption) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			writeJSONError(w, http.StatusUnauthorized, "unauthorized")
+			writeJSONError(w, http.StatusUnauthorized, "unauthorized", "unauthorized")
 		})
 	}
 }

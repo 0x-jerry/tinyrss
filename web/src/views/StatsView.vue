@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue'
 import { useFeedStats } from '../composables/useFeedStats'
+import { useI18n } from '../i18n/useI18n'
 import ArticleTrendChart from '../components/business/ArticleTrendChart.vue'
 
+const { t } = useI18n()
 const ranges = [7, 30, 90] as const
 
 const { state, load } = useFeedStats()
@@ -54,13 +56,13 @@ function formatLatest(s: string): string {
 
 <template>
   <div class="stats">
-    <nav class="stats__nav" aria-label="Page navigation">
+    <nav class="stats__nav" :aria-label="t('stats.pageNavigation')">
       <router-link to="/" class="stats__back">
         <span aria-hidden="true" class="i-lucide-chevron-left text-[14px]" />
-        All articles
+        {{ t('stats.allArticles') }}
       </router-link>
-      <h1 class="stats__title">Statistics</h1>
-      <div class="range" role="group" aria-label="Time range">
+      <h1 class="stats__title">{{ t('stats.title') }}</h1>
+      <div class="range" role="group" :aria-label="t('stats.timeRange')">
         <button
           v-for="r in ranges"
           :key="r"
@@ -70,7 +72,7 @@ function formatLatest(s: string): string {
           :aria-pressed="state.days === r"
           @click="state.days = r"
         >
-          {{ r }}d
+          {{ t('stats.rangeDays', { days: r }) }}
         </button>
       </div>
     </nav>
@@ -82,7 +84,7 @@ function formatLatest(s: string): string {
         <ArticleTrendChart :key="state.days" :feeds="state.data.feeds" :days="state.days" />
         <div v-if="state.loading" class="mask" role="status" aria-live="polite">
           <span aria-hidden="true" class="mask__spinner i-lucide-loader-circle" />
-          Loading statistics…
+          {{ t('stats.loading') }}
         </div>
       </div>
       <table class="table">
@@ -93,7 +95,7 @@ function formatLatest(s: string): string {
               :aria-sort="sort.key === 'feed' ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'"
             >
               <button type="button" class="th-btn" :class="{ 'th-btn--active': sort.key === 'feed' }" @click="setSort('feed')">
-                Feed
+                {{ t('stats.feed') }}
                 <span
                   v-if="sort.key === 'feed'"
                   aria-hidden="true"
@@ -107,7 +109,7 @@ function formatLatest(s: string): string {
               :aria-sort="sort.key === 'total' ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'"
             >
               <button type="button" class="th-btn" :class="{ 'th-btn--active': sort.key === 'total' }" @click="setSort('total')">
-                Articles
+                {{ t('stats.articles') }}
                 <span
                   v-if="sort.key === 'total'"
                   aria-hidden="true"
@@ -121,7 +123,7 @@ function formatLatest(s: string): string {
               :aria-sort="sort.key === 'latest' ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'"
             >
               <button type="button" class="th-btn" :class="{ 'th-btn--active': sort.key === 'latest' }" @click="setSort('latest')">
-                Latest article
+                {{ t('stats.latestArticle') }}
                 <span
                   v-if="sort.key === 'latest'"
                   aria-hidden="true"
@@ -144,7 +146,7 @@ function formatLatest(s: string): string {
 
     <div v-else-if="state.loading" class="state" aria-live="polite">
       <span aria-hidden="true" class="state__icon i-lucide-loader-circle" />
-      Loading statistics…
+      {{ t('stats.loading') }}
     </div>
     <div v-else-if="state.error" class="state state--error" role="alert">
       <span aria-hidden="true" class="state__icon i-lucide-circle-alert" />
@@ -152,7 +154,7 @@ function formatLatest(s: string): string {
     </div>
     <div v-else class="state">
       <span aria-hidden="true" class="state__icon i-lucide-inbox" />
-      No feeds yet.
+      {{ t('stats.noFeeds') }}
     </div>
   </div>
 </template>

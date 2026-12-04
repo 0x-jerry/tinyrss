@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import Button from './Button.vue'
+import { useI18n } from '../../i18n/useI18n'
 
 export interface LoginFormEmits {
   submit: [token: string]
 }
 
 const emit = defineEmits<LoginFormEmits>()
+const { t } = useI18n()
 const token = ref('')
 
 function onSubmit() {
@@ -23,11 +25,11 @@ function onSubmit() {
       class="login-form__input"
       type="password"
       autocomplete="current-password"
-      placeholder="Paste your access token"
-      aria-label="Access token"
+      :placeholder="t('auth.tokenPlaceholder')"
+      :aria-label="t('auth.tokenLabel')"
       autofocus
     />
-    <Button type="submit" :disabled="!token.trim()">Sign in</Button>
+    <Button type="submit" :disabled="!token.trim()">{{ t('auth.signIn') }}</Button>
   </form>
 </template>
 

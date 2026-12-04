@@ -7,6 +7,8 @@ import { useViewNav } from '../../composables/useViewNav'
 import { useApiToast } from '../../api/useApiToast'
 import { api } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
+import { errorMessage } from '../../i18n/errors'
+import { useI18n } from '../../i18n/useI18n'
 import { renderKind, RenderMode } from '../../helpers'
 import type { ItemDetail } from '../../types/models'
 import Button from '../shared/Button.vue'
@@ -24,6 +26,7 @@ const emit = defineEmits<ReaderPaneEmits>()
 const { items, feeds: feedsTree } = useStore()
 const nav = useViewNav()
 const toast = useApiToast()
+const { t, intlLocale } = useI18n()
 
 async function move(step: number) {
   const list = items.state.items
@@ -73,7 +76,7 @@ const fetched = computedAsync<ReaderData>(
           html = await api.renderItem(itemId)
         } catch (e) {
           if (!cancelled) {
-            error.value = e instanceof Error ? e.message : String(e)
+            error.value = errorMessage(e)
             toast.fromError(e)
           }
         }
@@ -81,7 +84,7 @@ const fetched = computedAsync<ReaderData>(
       return { detail, html: cancelled ? '' : html }
     } catch (e) {
       if (cancelled) return EMPTY_READER
-      error.value = e instanceof Error ? e.message : String(e)
+      error.value = errorMessage(e)
       toast.fromError(e)
       if (e instanceof ApiError && e.status === 404) nav.selectItem(null)
       return EMPTY_READER
@@ -120,7 +123,7 @@ const publishedLabel = computed(() => {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return d.toLocaleDateString(intlLocale.value, { year: 'numeric', month: 'short', day: 'numeric' })
 })
 
 // Feed content is ONLY ever rendered DOMPurify-sanitized; everything else is Vue-escaped.
@@ -132,7 +135,7 @@ const contentHtml = computed(() => {
 
 const contentMsg = computed(() => {
   if (error.value) return error.value
-  return loading.value ? '' : 'No content for this article.'
+  return loading.value ? '' : t('reader.noContent')
 })
 
 async function toggleRead() {
@@ -164,10 +167,10 @@ async function setRenderMode(mode: number) {
   }
 }
 
-const renderModeOptions: SelectOption<number>[] = [
-  { value: RenderMode.Content, label: 'Content' },
-  { value: RenderMode.Server, label: 'Server' },
-]
+const renderModeOptions = computed<SelectOption<number>[]>(() => [
+  { value: RenderMode.Content, label: t('reader.content') },
+  { value: RenderMode.Server, label: t('reader.server') },
+])
 
 const renderMode = computed({
   get: () => feed.value?.render_mode ?? RenderMode.Content,
@@ -185,22 +188,22 @@ function openUrl() {
   <section class="reader">
     <header class="reader__head" :class="{ 'reader__head--empty': !currentListItem }">
       <div class="reader__actions">
-        <Button variant="ghost" size="sm" title="Back to list" class="reader__close" @click="emit('openList')">
+        <Button variant="ghost" size="sm" :title="t('reader.backToList')" class="reader__close" @click="emit('openList')">
           <span aria-hidden="true" class="i-lucide-chevron-left text-[16px]" />
         </Button>
         <template v-if="currentListItem">
           <div class="reader__head-nav">
-            <Button variant="ghost" size="sm" title="Previous" @click="move(-1)">
+            <Button variant="ghost" size="sm" :title="t('reader.previous')" @click="move(-1)">
               <span aria-hidden="true" class="i-lucide-chevron-left text-[16px]" />
             </Button>
-            <Button variant="ghost" size="sm" title="Next" @click="move(1)">
+            <Button variant="ghost" size="sm" :title="t('reader.next')" @click="move(1)">
               <span aria-hidden="true" class="i-lucide-chevron-right text-[16px]" />
             </Button>
           </div>
-          <Button variant="ghost" size="sm" :title="currentListItem.is_read ? 'Mark unread' : 'Mark read'" @click="toggleRead">
-            <span aria-hidden="true" class="i-lucide-check text-[16px]" /> {{ currentListItem.is_read ? 'Unread' : 'Read' }}
+          <Button variant="ghost" size="sm" :title="currentListItem.is_read ? t('reader.markUnread') : t('reader.markRead')" @click="toggleRead">
+            <span aria-hidden="true" class="i-lucide-check text-[16px]" /> {{ currentListItem.is_read ? t('reader.unread') : t('reader.read') }}
           </Button>
-          <Button variant="ghost" size="sm" :title="currentListItem.is_starred ? 'Unstar' : 'Star'" @click="toggleStar">
+          <Button variant="ghost" size="sm" :title="currentListItem.is_starred ? t('reader.unstar') : t('reader.star')" @click="toggleStar">
             <span aria-hidden="true" class="i-lucide-star text-[16px]" :class="{ starred: currentListItem.is_starred }" />
           </Button>
           <Select
@@ -208,33 +211,33 @@ function openUrl() {
             class="reader__mode"
             :options="renderModeOptions"
             :disabled="!feed"
-            aria-label="Render mode"
+            :aria-label="t('reader.renderMode')"
           />
-          <Button v-if="currentListItem.url" variant="ghost" size="sm" title="Open in new window" @click="openUrl">
+          <Button v-if="currentListItem.url" variant="ghost" size="sm" :title="t('reader.openInNewWindow')" @click="openUrl">
             <span aria-hidden="true" class="i-lucide-external-link text-[16px]" />
           </Button>
         </template>
       </div>
     </header>
-    <div v-if="currentListItem" class="reader__nav" role="navigation" aria-label="Article navigation">
+    <div v-if="currentListItem" class="reader__nav" role="navigation" :aria-label="t('reader.articleNavigation')">
       <button
         type="button"
         class="reader__nav-btn reader__nav-btn--prev"
         :disabled="!neighbors.prev"
-        :title="neighbors.prev?.title ?? 'Previous article'"
+        :title="neighbors.prev?.title ?? t('reader.previousArticle')"
         @click="move(-1)"
       >
         <span aria-hidden="true" class="i-lucide-chevron-left" />
-        <span class="reader__nav-label">{{ neighbors.prev?.title ?? 'Previous' }}</span>
+        <span class="reader__nav-label">{{ neighbors.prev?.title ?? t('reader.previous') }}</span>
       </button>
       <button
         type="button"
         class="reader__nav-btn reader__nav-btn--next"
         :disabled="!neighbors.next"
-        :title="neighbors.next?.title ?? 'Next article'"
+        :title="neighbors.next?.title ?? t('reader.nextArticle')"
         @click="move(1)"
       >
-        <span class="reader__nav-label">{{ neighbors.next?.title ?? 'Next' }}</span>
+        <span class="reader__nav-label">{{ neighbors.next?.title ?? t('reader.next') }}</span>
         <span aria-hidden="true" class="i-lucide-chevron-right" />
       </button>
     </div>
@@ -249,7 +252,7 @@ function openUrl() {
       @feed-title-click="onFeedTitleClick"
     />
     <div v-else-if="contentMsg" class="reader__msg">{{ contentMsg }}</div>
-    <EmptyState v-else message="Select an article to read it." icon="i-lucide-filter" />
+    <EmptyState v-else :message="t('reader.selectArticle')" icon="i-lucide-filter" />
     <div v-if="loading" class="reader__loading" role="status" aria-live="polite">
       <span aria-hidden="true" class="reader__spinner i-lucide-loader-circle" />
     </div>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { DurationUnit } from '../../helpers/duration'
+import { useI18n } from '../../i18n/useI18n'
 import Select, { type SelectOption } from './Select.vue'
 
 export interface DurationInputProps {
@@ -15,9 +17,13 @@ const props = defineProps<DurationInputProps>()
 const emit = defineEmits<DurationInputEmits>()
 const value = defineModel<number>('value', { required: true })
 const unit = defineModel<DurationUnit>('unit', { required: true })
+const { t } = useI18n()
 
-const units: SelectOption<DurationUnit>[] = (['seconds', 'minutes', 'hours', 'days'] as const).map(
-  (unit) => ({ label: unit, value: unit }),
+const units = computed<SelectOption<DurationUnit>[]>(() =>
+  (['seconds', 'minutes', 'hours', 'days'] as const).map((unit) => ({
+    label: t(`units.${unit}`),
+    value: unit,
+  })),
 )
 </script>
 

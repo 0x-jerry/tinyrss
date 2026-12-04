@@ -169,7 +169,7 @@ func (r *Repo) GetItem(id int) (Item, error) {
 		Scan(&it.ID, &it.FeedID, &it.FeedTitle, &it.Title, &it.URL, &author,
 			&it.Summary, &it.Content, &pub, &it.IsRead, &it.IsStarred, &created)
 	if err == sql.ErrNoRows {
-		return it, ErrNotFound{what: "item"}
+		return it, ErrNotFound{what: "item", code: "item_not_found"}
 	}
 	if author.Valid {
 		it.Author = author.String

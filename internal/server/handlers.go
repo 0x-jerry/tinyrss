@@ -2,9 +2,10 @@ package server
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"errors"
-	"html"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -81,12 +82,12 @@ func (s *Server) handleCreateFeed(w http.ResponseWriter, r *http.Request) {
 		feedURL = strings.TrimSpace(body.URL)
 	}
 	if feedURL == "" {
-		writeError(w, http.StatusBadRequest, "feed_url is required")
+		writeError(w, http.StatusBadRequest, codeFeedURLRequired, "feed_url is required")
 		return
 	}
 	proxyURL := strings.TrimSpace(body.ProxyURL)
 	if err := feeds.ValidateProxyURL(proxyURL); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeAPIErrorParams(w, http.StatusBadRequest, codeProxyInvalid, err.Error(), map[string]any{"detail": err.Error()})
 		return
 	}
 	title := strings.TrimSpace(body.Title)
@@ -118,13 +119,13 @@ func (s *Server) handleDiscoverFeed(w http.ResponseWriter, r *http.Request) {
 	}
 	body.URL = strings.TrimSpace(body.URL)
 	if body.URL == "" {
-		writeError(w, http.StatusBadRequest, "url is required")
+		writeError(w, http.StatusBadRequest, codeURLRequired, "url is required")
 		return
 	}
 	d, err := s.fetcher.Discover(body.URL, strings.TrimSpace(body.ProxyURL))
 	if err != nil {
-		writeError(w, http.StatusUnprocessableEntity,
-			"feed URL is not parseable as RSS/Atom: "+err.Error())
+		writeAPIErrorParams(w, http.StatusUnprocessableEntity, codeFeedDiscoverFailed,
+			"feed URL is not parseable as RSS/Atom: "+err.Error(), map[string]any{"detail": err.Error()})
 		return
 	}
 	writeJSON(w, http.StatusOK, d)
@@ -163,7 +164,7 @@ func (s *Server) handleUpdateFeed(w http.ResponseWriter, r *http.Request) {
 	if body.FeedURL != nil {
 		trimmed := strings.TrimSpace(*body.FeedURL)
 		if trimmed == "" {
-			writeError(w, http.StatusBadRequest, "feed_url cannot be empty")
+			writeError(w, http.StatusBadRequest, codeFeedURLEmpty, "feed_url cannot be empty")
 			return
 		}
 		feedURL = &trimmed
@@ -172,7 +173,7 @@ func (s *Server) handleUpdateFeed(w http.ResponseWriter, r *http.Request) {
 	if body.ProxyURL != nil {
 		trimmed := strings.TrimSpace(*body.ProxyURL)
 		if err := feeds.ValidateProxyURL(trimmed); err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
+			writeAPIErrorParams(w, http.StatusBadRequest, codeProxyInvalid, err.Error(), map[string]any{"detail": err.Error()})
 			return
 		}
 		proxyURL = &trimmed
@@ -209,7 +210,7 @@ func (s *Server) handleSetRenderMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.RenderMode != 0 && body.RenderMode != 1 && body.RenderMode != 2 {
-		writeError(w, http.StatusBadRequest, "render_mode must be 0, 1 or 2")
+		writeError(w, http.StatusBadRequest, codeRenderModeInvalid, "render_mode must be 0, 1 or 2")
 		return
 	}
 	feed, err := s.repo.SetRenderMode(id, body.RenderMode)
@@ -257,7 +258,7 @@ func (s *Server) handleCreateFolder(w http.ResponseWriter, r *http.Request) {
 	}
 	body.Name = strings.TrimSpace(body.Name)
 	if body.Name == "" {
-		writeError(w, http.StatusBadRequest, "name is required")
+		writeError(w, http.StatusBadRequest, codeFolderNameRequired, "name is required")
 		return
 	}
 	folder, err := s.repo.CreateFolder(body.Name)
@@ -280,7 +281,7 @@ func (s *Server) handleUpdateFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Name == "" {
-		writeError(w, http.StatusBadRequest, "name is required")
+		writeError(w, http.StatusBadRequest, codeFolderNameRequired, "name is required")
 		return
 	}
 	if err := s.repo.UpdateFolder(id, body.Name); err != nil {
@@ -381,7 +382,7 @@ func (s *Server) handleReadAll(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleRender(w http.ResponseWriter, r *http.Request) {
 	id := atoiDefault(r.URL.Query().Get("item_id"), 0)
 	if id <= 0 {
-		writeError(w, http.StatusBadRequest, "item_id is required")
+		writeError(w, http.StatusBadRequest, codeItemIDRequired, "item_id is required")
 		return
 	}
 	item, err := s.repo.GetItem(id)
@@ -395,7 +396,7 @@ func (s *Server) handleRender(w http.ResponseWriter, r *http.Request) {
 	}
 	body, err := s.fetcher.FetchRender(item.URL, proxyURL)
 	if err != nil {
-		writeRenderError(w, "Could not load page: "+err.Error())
+		writeRenderError(w, codePageLoadFailed, err.Error())
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -405,12 +406,8 @@ func (s *Server) handleRender(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-func writeRenderError(w http.ResponseWriter, msg string) {
-	body := "<!doctype html><meta charset=utf-8><body style='font-family:system-ui;padding:24px;color:#444'>" + html.EscapeString(msg) + "</body>"
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(http.StatusBadGateway)
-	_, _ = w.Write([]byte(body))
+func writeRenderError(w http.ResponseWriter, code, detail string) {
+	writeAPIErrorParams(w, http.StatusBadGateway, code, "Could not load page: "+detail, map[string]any{"detail": detail})
 }
 
 // clampFaviconSize snaps a requested icon size to one of the buckets the
@@ -448,22 +445,22 @@ func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	domain := strings.TrimSpace(q.Get("domain"))
 	if domain == "" {
-		writeError(w, http.StatusBadRequest, "domain is required")
+		writeError(w, http.StatusBadRequest, codeDomainRequired, "domain is required")
 		return
 	}
 	if strings.ContainsAny(domain, "/ \t\r\n@") {
-		writeError(w, http.StatusBadRequest, "invalid domain")
+		writeError(w, http.StatusBadRequest, codeDomainInvalid, "invalid domain")
 		return
 	}
 	u, err := url.Parse("//" + domain)
 	if err != nil || u.Hostname() == "" || u.Path != "" || u.RawQuery != "" {
-		writeError(w, http.StatusBadRequest, "invalid domain")
+		writeError(w, http.StatusBadRequest, codeDomainInvalid, "invalid domain")
 		return
 	}
 	size := clampFaviconSize(atoiDefault(q.Get("sz"), 32))
 	ct, body, err := s.fetcher.FetchFavicon(r.Context(), u.Hostname(), size)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "favicon unavailable")
+		writeError(w, http.StatusBadGateway, codeFaviconUnavailable, "favicon unavailable")
 		return
 	}
 	if ct == "" {
@@ -479,7 +476,7 @@ func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleOpmlImport(w http.ResponseWriter, r *http.Request) {
 	file, _, err := r.FormFile("file")
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "multipart field 'file' is required")
+		writeError(w, http.StatusBadRequest, codeOPMLFileRequired, "multipart field 'file' is required")
 		return
 	}
 	defer file.Close()
@@ -490,6 +487,11 @@ func (s *Server) handleOpmlImport(w http.ResponseWriter, r *http.Request) {
 	}
 	added, err := s.repo.ImportOPML(data)
 	if err != nil {
+		var syntaxErr *xml.SyntaxError
+		if errors.As(err, &syntaxErr) {
+			writeAPIErrorParams(w, http.StatusBadRequest, codeOPMLInvalid, err.Error(), map[string]any{"detail": err.Error()})
+			return
+		}
 		s.serverError(w, err)
 		return
 	}
@@ -583,7 +585,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.FetchLogCleanupSeconds != nil {
 		if *body.FetchLogCleanupSeconds < 0 {
-			writeError(w, http.StatusBadRequest, "fetch_log_cleanup_seconds must be a non-negative integer")
+			writeError(w, http.StatusBadRequest, codeSettingsFetchLog, "fetch_log_cleanup_seconds must be a non-negative integer")
 			return
 		}
 		if err := s.repo.SetFetchLogCleanupSeconds(*body.FetchLogCleanupSeconds); err != nil {
@@ -593,7 +595,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.RenderCacheCleanupSeconds != nil {
 		if *body.RenderCacheCleanupSeconds < 0 {
-			writeError(w, http.StatusBadRequest, "render_cache_cleanup_seconds must be a non-negative integer")
+			writeError(w, http.StatusBadRequest, codeSettingsRender, "render_cache_cleanup_seconds must be a non-negative integer")
 			return
 		}
 		if err := s.repo.SetRenderCacheCleanupSeconds(*body.RenderCacheCleanupSeconds); err != nil {
@@ -603,7 +605,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.RefreshIntervalSeconds != nil {
 		if *body.RefreshIntervalSeconds < 1 {
-			writeError(w, http.StatusBadRequest, "refresh_interval_seconds must be a positive integer")
+			writeError(w, http.StatusBadRequest, codeSettingsRefresh, "refresh_interval_seconds must be a positive integer")
 			return
 		}
 		if err := s.repo.SetRefreshIntervalSeconds(*body.RefreshIntervalSeconds); err != nil {
@@ -613,7 +615,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.MinRefreshGapSeconds != nil {
 		if *body.MinRefreshGapSeconds < 1 {
-			writeError(w, http.StatusBadRequest, "min_refresh_gap_seconds must be a positive integer")
+			writeError(w, http.StatusBadRequest, codeSettingsMinGap, "min_refresh_gap_seconds must be a positive integer")
 			return
 		}
 		if err := s.repo.SetMinRefreshGapSeconds(*body.MinRefreshGapSeconds); err != nil {
@@ -634,7 +636,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, v any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	dec := json.NewDecoder(r.Body)
 	if err := dec.Decode(v); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
+		writeAPIErrorParams(w, http.StatusBadRequest, codeInvalidJSON, "invalid JSON body: "+err.Error(), map[string]any{"detail": err.Error()})
 		return err
 	}
 	return nil
@@ -643,7 +645,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, v any) error {
 func pathID(w http.ResponseWriter, r *http.Request) (int, bool) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil || id <= 0 {
-		writeError(w, http.StatusBadRequest, "invalid id")
+		writeError(w, http.StatusBadRequest, codeInvalidID, "invalid id")
 		return 0, false
 	}
 	return id, true
@@ -672,21 +674,27 @@ func errorString(err error) string {
 
 func (s *Server) repoError(w http.ResponseWriter, err error) {
 	var nf repository.ErrNotFound
-	switch {
-	case errors.As(err, &nf):
-		writeError(w, http.StatusNotFound, err.Error())
-	case isConflict(err):
-		writeError(w, http.StatusConflict, err.Error())
-	default:
-		s.serverError(w, err)
+	if errors.As(err, &nf) {
+		code := nf.Code()
+		if code == "" {
+			code = codeNotFound
+		}
+		writeError(w, http.StatusNotFound, code, err.Error())
+		return
 	}
-}
-
-func isConflict(err error) bool {
 	var c repository.ErrConflict
-	return errors.As(err, &c)
+	if errors.As(err, &c) {
+		code := c.Code()
+		if code == "" {
+			code = codeConflict
+		}
+		writeError(w, http.StatusConflict, code, err.Error())
+		return
+	}
+	s.serverError(w, err)
 }
 
 func (s *Server) serverError(w http.ResponseWriter, err error) {
-	writeError(w, http.StatusInternalServerError, "internal error")
+	log.Printf("internal error: %v", err)
+	writeError(w, http.StatusInternalServerError, codeInternal, "internal error")
 }

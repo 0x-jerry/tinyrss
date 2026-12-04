@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import Button from '../components/shared/Button.vue'
+import { useI18n } from '../i18n/useI18n'
 
 const router = useRouter()
+const { t } = useI18n()
 </script>
 
 <template>
   <main class="notfound">
     <div class="notfound__card">
       <h1 class="notfound__code">404</h1>
-      <p class="notfound__title">Page not found</p>
-      <p class="notfound__desc">The page you're looking for doesn't exist.</p>
-      <Button variant="primary" @click="router.push('/')">Back to main page</Button>
+      <p class="notfound__title">{{ t('notFound.title') }}</p>
+      <p class="notfound__desc">{{ t('notFound.description') }}</p>
+      <Button variant="primary" @click="router.push('/')">{{ t('notFound.back') }}</Button>
     </div>
   </main>
 </template>

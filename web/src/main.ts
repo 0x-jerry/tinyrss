@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import 'normalize.css'
 import 'virtual:uno.css'
 import './assets/main.css'
+import './i18n'
 import App from './App.vue'
 import router from './router'
 

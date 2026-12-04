@@ -44,7 +44,7 @@ func (r *Repo) CreateFeed(f Feed) (Feed, error) {
 			return f, err
 		}
 		if !ok {
-			return f, ErrNotFound{what: "folder"}
+			return f, ErrNotFound{what: "folder", code: "folder_not_found"}
 		}
 		folderID = *f.FolderID
 	}
@@ -52,7 +52,7 @@ func (r *Repo) CreateFeed(f Feed) (Feed, error) {
 		VALUES (?, ?, ?, ?, ?, ?)`,
 		f.Title, f.FeedURL, f.SiteURL, f.Description, f.ProxyURL, folderID)
 	if isUnique(err) {
-		return f, ErrConflict{what: "feed_url already exists"}
+		return f, ErrConflict{what: "feed_url already exists", code: "feed_url_conflict"}
 	}
 	if err != nil {
 		return f, err
@@ -67,7 +67,7 @@ func (r *Repo) CreateFeed(f Feed) (Feed, error) {
 func (r *Repo) GetFeed(id int) (Feed, error) {
 	f, err := scanFeed(r.DB.QueryRow(`SELECT `+feedCols+` FROM feeds WHERE id = ?`, id))
 	if err == sql.ErrNoRows {
-		return f, ErrNotFound{what: "feed"}
+		return f, ErrNotFound{what: "feed", code: "feed_not_found"}
 	}
 	return f, err
 }
@@ -172,7 +172,7 @@ func (r *Repo) UpdateFeed(id int, title *string, feedURL, siteURL, description, 
 			if ok, err := r.feedExistsFolder(&folder.ID); err != nil {
 				return Feed{}, err
 			} else if !ok {
-				return Feed{}, ErrNotFound{what: "folder"}
+				return Feed{}, ErrNotFound{what: "folder", code: "folder_not_found"}
 			}
 			args = append(args, folder.ID)
 		}
@@ -184,7 +184,7 @@ func (r *Repo) UpdateFeed(id int, title *string, feedURL, siteURL, description, 
 	args = append(args, id)
 	res, err := r.DB.Exec(`UPDATE feeds SET `+strings.Join(sets, ", ")+` WHERE id = ?`, args...)
 	if isUnique(err) {
-		return Feed{}, ErrConflict{what: "feed_url already exists"}
+		return Feed{}, ErrConflict{what: "feed_url already exists", code: "feed_url_conflict"}
 	}
 	if err != nil {
 		return Feed{}, err

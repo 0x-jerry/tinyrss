@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import type { FeedStat } from '../../types/models'
 import { chartableFeeds, defaultVisibleIds, hoverRows, seriesActivity } from '../../helpers/series'
+import { useI18n } from '../../i18n/useI18n'
 
 export interface ArticleTrendChartProps {
   feeds: FeedStat[]
@@ -16,6 +17,7 @@ const props = defineProps<ArticleTrendChartProps>()
 const hidden = ref<Set<number>>(new Set())
 // Legend search: narrows down which chips are listed, useful when there are 100+.
 const query = ref('')
+const { t, intlLocale } = useI18n()
 
 const DEFAULT_VISIBLE = 12
 
@@ -213,7 +215,7 @@ const tooltipFlip = computed(
 // 'YYYY-MM-DD' → humanized, keeping UTC so the day matches the axis labels.
 function formatDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, {
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(intlLocale.value, {
     timeZone: 'UTC',
     month: 'short',
     day: 'numeric',
@@ -230,9 +232,9 @@ function formatDate(iso: string): string {
         class="chart__svg"
         :viewBox="`0 0 ${W} ${H}`"
         role="img"
-        :aria-label="`Article counts per feed over the last ${days} days`"
+        :aria-label="t('chart.ariaLabel', { days })"
       >
-        <title>Article counts per feed over the last {{ days }} days</title>
+        <title>{{ t('chart.title', { days }) }}</title>
         <g v-for="t in yTicks" :key="`y${t.value}`">
           <line :x1="padL" :y1="t.y" :x2="W - padR" :y2="t.y" class="grid" />
           <text :x="padL - 6" :y="t.y + 3" class="axis" text-anchor="end">{{ t.value }}</text>
@@ -268,7 +270,7 @@ function formatDate(iso: string): string {
       >
         <div class="tooltip__head">
           <span class="tooltip__date">{{ hoverDate ? formatDate(hoverDate) : '' }}</span>
-          <span v-if="hoverRowsList.length" class="tooltip__total">Total {{ hoverTotal }}</span>
+          <span v-if="hoverRowsList.length" class="tooltip__total">{{ t('chart.total', { total: hoverTotal }) }}</span>
         </div>
         <div v-if="hoverRowsList.length" class="tooltip__rows">
           <div v-for="r in hoverRowsList" :key="r.feedId" class="tooltip__row">
@@ -277,17 +279,17 @@ function formatDate(iso: string): string {
             <span class="tooltip__count">{{ r.count }}</span>
           </div>
         </div>
-        <div v-else class="tooltip__empty">No articles on this date.</div>
+        <div v-else class="tooltip__empty">{{ t('chart.noArticles') }}</div>
       </div>
     </div>
 
     <div v-if="visibleSeries.length === 0" class="chart__empty">
-      No activity in this period.
+      {{ t('chart.noActivity') }}
     </div>
 
     <fieldset class="legend">
       <legend class="legend__title">
-        Legend
+        {{ t('chart.legend') }}
         <span class="legend__count">{{ shownCount }} / {{ totalCount }}</span>
       </legend>
 
@@ -297,12 +299,12 @@ function formatDate(iso: string): string {
           v-model="query"
           class="legend__search"
           type="search"
-          placeholder="Filter feeds…"
-          aria-label="Filter feeds"
+          :placeholder="t('chart.filterPlaceholder')"
+          :aria-label="t('chart.filterLabel')"
         />
-        <button type="button" class="legend__act" title="Show all feeds" @click="showAll">All</button>
-        <button type="button" class="legend__act" title="Hide all feeds" @click="hideAll">None</button>
-        <button type="button" class="legend__act" title="Show only the most active" @click="applyDefaults">Top</button>
+        <button type="button" class="legend__act" :title="t('chart.showAll')" @click="showAll">{{ t('common.all') }}</button>
+        <button type="button" class="legend__act" :title="t('chart.hideAll')" @click="hideAll">{{ t('common.none') }}</button>
+        <button type="button" class="legend__act" :title="t('chart.showTop')" @click="applyDefaults">{{ t('common.top') }}</button>
       </div>
 
       <ul class="legend__list">
@@ -320,7 +322,7 @@ function formatDate(iso: string): string {
             <span class="legend__value">{{ seriesActivity(f) }}</span>
           </button>
         </li>
-        <li v-if="legendItems.length === 0" class="legend__none">No matching feeds.</li>
+        <li v-if="legendItems.length === 0" class="legend__none">{{ t('chart.noMatching') }}</li>
       </ul>
     </fieldset>
   </div>

@@ -52,7 +52,3 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 		log.Printf("encode response: %v", err)
 	}
 }
-
-func writeError(w http.ResponseWriter, status int, msg string) {
-	writeJSON(w, status, map[string]any{"error": msg})
-}

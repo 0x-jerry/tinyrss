@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import Button from './Button.vue'
 import { useLoading } from '../../composables/useLoading'
+import { useI18n } from '../../i18n/useI18n'
 
 export interface ConfirmDialogProps {
   title?: string
@@ -13,10 +15,12 @@ export interface ConfirmDialogEmits {
   cancel: []
 }
 
-const props = withDefaults(defineProps<ConfirmDialogProps>(), {
-  title: 'Are you sure?',
-  confirmText: 'Confirm',
-})
+const props = defineProps<ConfirmDialogProps>()
+
+const { t } = useI18n()
+
+const titleText = computed(() => props.title ?? t('common.areYouSure'))
+const confirmTextValue = computed(() => props.confirmText ?? t('common.confirm'))
 
 const open = defineModel<boolean>({ default: false })
 const emit = defineEmits<ConfirmDialogEmits>()
@@ -37,11 +41,11 @@ function close() {
   <Teleport to="body">
     <div v-if="open" class="overlay" @click.self="close">
       <div class="dialog" role="dialog" aria-modal="true">
-        <h3 class="dialog__title">{{ title }}</h3>
+        <h3 class="dialog__title">{{ titleText }}</h3>
         <p v-if="message" class="dialog__msg">{{ message }}</p>
         <div class="dialog__actions">
-          <Button variant="ghost" @click="close">Cancel</Button>
-          <Button variant="danger" :loading="confirmAction.isLoading" @click="confirmAction">{{ confirmText }}</Button>
+          <Button variant="ghost" @click="close">{{ t('common.cancel') }}</Button>
+          <Button variant="danger" :loading="confirmAction.isLoading" @click="confirmAction">{{ confirmTextValue }}</Button>
         </div>
       </div>
     </div>

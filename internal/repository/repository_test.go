@@ -29,8 +29,8 @@ func TestStoreMigrationsApplied(t *testing.T) {
 	if err := st.DB.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil {
 		t.Fatalf("schema_migrations: %v", err)
 	}
-	if n != 9 {
-		t.Fatalf("want 9 applied migrations, got %d", n)
+	if n != 10 {
+		t.Fatalf("want 10 applied migrations, got %d", n)
 	}
 }
 
@@ -539,5 +539,30 @@ func TestFeedProxyRoundTrip(t *testing.T) {
 	}
 	if feed.ProxyURL != "" {
 		t.Fatalf("clear proxy = %q, want empty", feed.ProxyURL)
+	}
+}
+
+// TestListFeedsUsesFeedReadIndex guards the per-feed unread count in ListFeeds
+// against losing its index: without items(feed_id, is_read) SQLite scans every
+// unread row once per feed, which turned the endpoint into a multi-second call.
+func TestListFeedsUsesFeedReadIndex(t *testing.T) {
+	repo := newTestRepo(t)
+	rows, err := repo.DB.Query(`EXPLAIN QUERY PLAN SELECT ` + feedCols + ` FROM feeds ORDER BY title`)
+	if err != nil {
+		t.Fatalf("explain: %v", err)
+	}
+	defer rows.Close()
+	var plan strings.Builder
+	for rows.Next() {
+		var id, parent, notUsed int
+		var detail string
+		if err := rows.Scan(&id, &parent, &notUsed, &detail); err != nil {
+			t.Fatalf("scan plan: %v", err)
+		}
+		plan.WriteString(detail)
+		plan.WriteString("\n")
+	}
+	if !strings.Contains(plan.String(), "idx_items_feed_read") {
+		t.Fatalf("unread count does not use idx_items_feed_read:\n%s", plan.String())
 	}
 }

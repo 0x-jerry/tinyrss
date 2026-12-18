@@ -44,8 +44,8 @@ const { uncategorizedCollapsed, isCollapsed, toggleFolder, toggleUncategorized }
 // Fetch-error tooltips are a hover/focus affordance; pointless on touch screens.
 const isMobile = useMediaQuery('(max-width: 768px)')
 
-// ?add_feed=<url> opens the Add feed dialog pre-filled (e.g. a subscribe button
-// on another site); the user clicks Detect then Add.
+// ?add_feed=<url> opens the Add feed dialog for a new feed and detects its
+// metadata automatically (e.g. a subscribe button on another site).
 const addFeedPreset = ref('')
 onMounted(() => {
   const url = route.query.add_feed

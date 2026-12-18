@@ -10,8 +10,7 @@ import Button from '../shared/Button.vue'
 import Select, { type SelectOption } from '../shared/Select.vue'
 
 export interface AddFeedModalProps {
-  // A ?add_feed= URL prefills the field; the user still clicks Detect to
-  // autodiscover a homepage.
+  // A ?add_feed= URL opens a new feed with its metadata detected automatically.
   presetUrl?: string
 }
 
@@ -35,13 +34,6 @@ const folderOptions = computed<SelectOption<number | null>[]>(() => [
   ...feeds.state.folders.map((folder) => ({ value: folder.id, label: folder.name })),
 ])
 
-watch(
-  () => props.presetUrl,
-  (v) => {
-    if (v) feedUrl.value = v
-  },
-)
-
 // Detect fetches the feed to fill the form; add/update never fetch on their own.
 const detect = useLoading(async () => {
   const url = feedUrl.value.trim()
@@ -57,6 +49,15 @@ const detect = useLoading(async () => {
     toast.fromError(e)
   }
 })
+
+watch(
+  () => props.presetUrl,
+  (v) => {
+    if (!v) return
+    feedUrl.value = v
+    detect()
+  },
+)
 
 const addFeed = useLoading(async () => {
   const url = feedUrl.value.trim()

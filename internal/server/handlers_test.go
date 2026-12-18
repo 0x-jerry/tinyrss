@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -791,9 +792,38 @@ func TestDiscoverFeedThroughProxy(t *testing.T) {
 func TestRenderUsesFeedProxy(t *testing.T) {
 	ts, repo := newTestServer(t)
 	var hits int32
-	proxySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&hits, 1)
 		_, _ = w.Write([]byte("<html><body><p>Proxied article</p></body></html>"))
+	}))
+	defer upstream.Close()
+	upstreamAddr := strings.TrimPrefix(upstream.URL, "http://")
+
+	// The browser-impersonating render client tunnels through an HTTP proxy with
+	// CONNECT even for plain HTTP, so the test proxy must answer CONNECT with a
+	// tunnel to the upstream instead of returning an HTML body directly.
+	proxySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodConnect {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		target, err := net.Dial("tcp", upstreamAddr)
+		if err != nil {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		client, _, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			target.Close()
+			return
+		}
+		_, _ = io.WriteString(client, "HTTP/1.1 200 Connection Established\r\n\r\n")
+		go func() {
+			defer client.Close()
+			defer target.Close()
+			_, _ = io.Copy(target, client)
+		}()
+		_, _ = io.Copy(client, target)
 	}))
 	defer proxySrv.Close()
 

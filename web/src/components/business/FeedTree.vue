@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from '../../store'
-import { buildTree } from '../../store/feeds'
+import { buildTree, moveFolderOrder } from '../../store/feeds'
 import { useViewNav } from '../../composables/useViewNav'
 import { useApiToast } from '../../api/useApiToast'
 import { useI18n } from '../../i18n/useI18n'
@@ -60,7 +60,9 @@ const newFolderName = ref('')
 const confirmOpen = ref(false)
 const pendingDelete = ref<{ kind: 'feed' | 'folder'; id: number; name: string } | null>(null)
 const draggingFeedId = ref<number | null>(null)
+const draggingFolderId = ref<number | null>(null)
 const dropTarget = ref<{ folderId: number | null } | null>(null)
+const folderDrop = ref<{ folderId: number; position: 'before' | 'after' } | null>(null)
 const settingsOpen = ref(false)
 const addFeedOpen = ref(false)
 const editOpen = ref(false)
@@ -86,6 +88,7 @@ const filteredTree = computed(() => {
 
 // While searching, expand every folder so matches inside collapsed ones are visible.
 const expanded = computed(() => search.value.trim().length > 0)
+const canReorderFolders = computed(() => !search.value.trim())
 
 const treeRef = ref<HTMLElement | null>(null)
 
@@ -184,17 +187,44 @@ function selectFeed(id: number) {
   nav.selectFeed(id)
 }
 
-function onDragStart(feed: Feed) {
+function onDragStart(feed: Feed, event: DragEvent) {
   draggingFeedId.value = feed.id
+  event.dataTransfer?.setData('text/plain', `feed:${feed.id}`)
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+}
+
+function onFolderDragStart(folder: { id: number }, event: DragEvent) {
+  if (!canReorderFolders.value) return
+  draggingFolderId.value = folder.id
+  event.dataTransfer?.setData('text/plain', `folder:${folder.id}`)
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
 }
 
 function onDragEnd() {
   draggingFeedId.value = null
+  draggingFolderId.value = null
   dropTarget.value = null
+  folderDrop.value = null
 }
 
 function onDragOver(target: number | null) {
+  if (draggingFeedId.value == null) return
   dropTarget.value = { folderId: target }
+}
+
+function onFolderDragOver(folderId: number, event: DragEvent) {
+  if (draggingFolderId.value != null) {
+    if (draggingFolderId.value === folderId) {
+      folderDrop.value = null
+      return
+    }
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    const position = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+    folderDrop.value = { folderId, position }
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+    return
+  }
+  onDragOver(folderId)
 }
 
 async function onDrop(target: number | null) {
@@ -206,6 +236,30 @@ async function onDrop(target: number | null) {
   if (!feed || feed.folder_id === target) return
   try {
     await feeds.moveFeed(id, target)
+  } catch (e) {
+    toast.fromError(e)
+  }
+}
+
+async function onFolderDrop(folderId: number) {
+  if (draggingFolderId.value != null) {
+    await dropFolder(folderId)
+    return
+  }
+  await onDrop(folderId)
+}
+
+async function dropFolder(targetId: number) {
+  const id = draggingFolderId.value
+  const drop = folderDrop.value
+  draggingFolderId.value = null
+  folderDrop.value = null
+  if (id == null || id === targetId || !drop) return
+  const current = feeds.state.tree.folderNodes.map((node) => node.id)
+  const ids = moveFolderOrder(current, id, targetId, drop.position)
+  if (ids.every((folderId, i) => folderId === current[i])) return
+  try {
+    await feeds.reorderFolders(ids)
   } catch (e) {
     toast.fromError(e)
   }
@@ -301,11 +355,19 @@ const deleteMessage = computed(() => {
         <section v-for="folder in filteredTree.folderNodes" :key="folder.id" class="folder">
           <div
             class="row"
-            :class="{ 'drop-target': dropTarget?.folderId === folder.id }"
+            :class="{
+              dragging: draggingFolderId === folder.id,
+              'drop-target': draggingFeedId != null && dropTarget?.folderId === folder.id,
+              'drop-before': folderDrop?.folderId === folder.id && folderDrop.position === 'before',
+              'drop-after': folderDrop?.folderId === folder.id && folderDrop.position === 'after',
+            }"
             :title="folderTitle(folder.id)"
+            :draggable="canReorderFolders"
             @click="toggleFolder(folder.id)"
-            @dragover.prevent="onDragOver(folder.id)"
-            @drop="onDrop(folder.id)"
+            @dragstart="onFolderDragStart(folder, $event)"
+            @dragend="onDragEnd"
+            @dragover.prevent="onFolderDragOver(folder.id, $event)"
+            @drop="onFolderDrop(folder.id)"
           >
             <span
               aria-hidden="true"
@@ -333,7 +395,7 @@ const deleteMessage = computed(() => {
                 :class="{ active: nav.state.feedId === feed.id, dragging: draggingFeedId === feed.id }"
                 draggable="true"
                 @click="selectFeed(feed.id)"
-                @dragstart="onDragStart(feed)"
+                @dragstart="onDragStart(feed, $event)"
                 @dragend="onDragEnd"
               >
                 <FeedIcon :feed="feed" :size="14" />
@@ -376,7 +438,7 @@ const deleteMessage = computed(() => {
                 :class="{ active: nav.state.feedId === feed.id, dragging: draggingFeedId === feed.id }"
                 draggable="true"
                 @click="selectFeed(feed.id)"
-                @dragstart="onDragStart(feed)"
+                @dragstart="onDragStart(feed, $event)"
                 @dragend="onDragEnd"
               >
                 <FeedIcon :feed="feed" :size="14" />
@@ -592,6 +654,12 @@ const deleteMessage = computed(() => {
   outline: 1px dashed var(--accent);
   outline-offset: -1px;
   background: var(--accent-soft);
+}
+.row.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 .feeds__footer {
   display: flex;

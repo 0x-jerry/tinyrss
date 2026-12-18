@@ -52,6 +52,7 @@ export const api = {
   listFolders: () => request<Folder[]>('GET', '/api/folders'),
   createFolder: (name: string) => request<Folder>('POST', '/api/folders', { name }),
   updateFolder: (id: number, name: string) => request<Folder>('PUT', `/api/folders/${id}`, { name }),
+  reorderFolders: (ids: number[]) => request<Folder[]>('PUT', '/api/folders/reorder', { ids }),
   deleteFolder: (id: number) => request<void>('DELETE', `/api/folders/${id}`),
 
   // Items

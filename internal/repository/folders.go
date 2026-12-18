@@ -50,6 +50,50 @@ func (r *Repo) UpdateFolder(id int, name string) error {
 	return requireAffected(res, "folder")
 }
 
+func (r *Repo) ReorderFolders(ids []int) ([]Folder, error) {
+	tx, err := r.DB.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	rows, err := tx.Query(`SELECT id FROM folders`)
+	if err != nil {
+		return nil, err
+	}
+	existing := map[int]bool{}
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		existing[id] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if len(ids) != len(existing) {
+		return nil, ErrConflict{what: "folder order must include every folder", code: "folder_order_invalid"}
+	}
+	seen := map[int]bool{}
+	for i, id := range ids {
+		if !existing[id] || seen[id] {
+			return nil, ErrConflict{what: "folder order must include every folder once", code: "folder_order_invalid"}
+		}
+		seen[id] = true
+		if _, err := tx.Exec(`UPDATE folders SET sort_order = ? WHERE id = ?`, i, id); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return r.ListFolders()
+}
+
 func (r *Repo) DeleteFolder(id int) error {
 	// ON DELETE SET NULL folds its feeds into uncategorized automatically.
 	res, err := r.DB.Exec(`DELETE FROM folders WHERE id = ?`, id)

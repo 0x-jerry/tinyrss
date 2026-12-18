@@ -566,3 +566,27 @@ func TestListFeedsUsesFeedReadIndex(t *testing.T) {
 		t.Fatalf("unread count does not use idx_items_feed_read:\n%s", plan.String())
 	}
 }
+
+func TestReorderFolders(t *testing.T) {
+	repo := newTestRepo(t)
+	a, _ := repo.CreateFolder("A")
+	b, _ := repo.CreateFolder("B")
+	c, _ := repo.CreateFolder("C")
+
+	got, err := repo.ReorderFolders([]int{c.ID, a.ID, b.ID})
+	if err != nil {
+		t.Fatalf("reorder: %v", err)
+	}
+	if len(got) != 3 || got[0].ID != c.ID || got[1].ID != a.ID || got[2].ID != b.ID {
+		t.Fatalf("unexpected order: %+v", got)
+	}
+	if got[0].SortOrder != 0 || got[1].SortOrder != 1 || got[2].SortOrder != 2 {
+		t.Fatalf("unexpected sort orders: %+v", got)
+	}
+
+	for _, bad := range [][]int{{a.ID, b.ID}, {a.ID, a.ID, b.ID}, {a.ID, b.ID, 999}} {
+		if _, err := repo.ReorderFolders(bad); err == nil {
+			t.Fatalf("expected invalid order error for %v", bad)
+		}
+	}
+}

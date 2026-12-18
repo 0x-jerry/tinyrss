@@ -897,3 +897,34 @@ func TestHandleFaviconUpstreamFailure(t *testing.T) {
 		t.Fatalf("expected 502, got %d", resp.StatusCode)
 	}
 }
+
+func TestReorderFoldersEndpoint(t *testing.T) {
+	ts, _ := newTestServer(t)
+	mk := func(name string) repository.Folder {
+		t.Helper()
+		resp, body := do(t, ts, "POST", "/api/folders", token, strings.NewReader(`{"name":"`+name+`"}`))
+		if resp.StatusCode != 200 {
+			t.Fatalf("create folder %s: %d %s", name, resp.StatusCode, body)
+		}
+		return decode[repository.Folder](t, body)
+	}
+	a, b, c := mk("A"), mk("B"), mk("C")
+
+	resp, body := do(t, ts, "PUT", "/api/folders/reorder", token,
+		strings.NewReader(`{"ids":[`+itoa(c.ID)+`,`+itoa(a.ID)+`,`+itoa(b.ID)+`]}`))
+	if resp.StatusCode != 200 {
+		t.Fatalf("reorder status = %d %s", resp.StatusCode, body)
+	}
+	got := decode[[]repository.Folder](t, body)
+	if len(got) != 3 || got[0].ID != c.ID || got[1].ID != a.ID || got[2].ID != b.ID {
+		t.Fatalf("unexpected order: %+v", got)
+	}
+
+	resp, body = do(t, ts, "PUT", "/api/folders/reorder", token, strings.NewReader(`{"ids":[`+itoa(a.ID)+`]}`))
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("invalid order status = %d %s", resp.StatusCode, body)
+	}
+	if decode[map[string]string](t, body)["code"] != "folder_order_invalid" {
+		t.Fatalf("unexpected error body %s", body)
+	}
+}

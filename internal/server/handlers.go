@@ -27,6 +27,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/folders", s.handleListFolders)
 	mux.HandleFunc("POST /api/folders", s.handleCreateFolder)
+	mux.HandleFunc("PUT /api/folders/reorder", s.handleReorderFolders)
 	mux.HandleFunc("PUT /api/folders/{id}", s.handleUpdateFolder)
 	mux.HandleFunc("DELETE /api/folders/{id}", s.handleDeleteFolder)
 
@@ -294,6 +295,21 @@ func (s *Server) handleUpdateFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, folder)
+}
+
+func (s *Server) handleReorderFolders(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		IDs []int `json:"ids"`
+	}
+	if err := decodeJSON(w, r, &body); err != nil {
+		return
+	}
+	folders, err := s.repo.ReorderFolders(body.IDs)
+	if err != nil {
+		s.repoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, folders)
 }
 
 func (s *Server) handleDeleteFolder(w http.ResponseWriter, r *http.Request) {

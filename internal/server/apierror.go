@@ -18,6 +18,7 @@ const (
 	codeFolderNotFound     = "folder_not_found"
 	codeFolderNameRequired = "folder_name_required"
 	codeFolderNameConflict = "folder_name_conflict"
+	codeFolderOrderInvalid = "folder_order_invalid"
 	codeItemIDRequired     = "item_id_required"
 	codeItemNotFound       = "item_not_found"
 	codeRenderModeInvalid  = "render_mode_invalid"

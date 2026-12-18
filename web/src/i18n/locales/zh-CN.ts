@@ -212,6 +212,7 @@ const zhCN: typeof en = {
     folder_not_found: '未找到文件夹。',
     folder_name_required: '请输入文件夹名称。',
     folder_name_conflict: '同名文件夹已存在。',
+    folder_order_invalid: '文件夹顺序已过期，请刷新后重试。',
     item_id_required: '缺少文章 ID。',
     item_not_found: '未找到文章。',
     render_mode_invalid: '渲染方式无效。',

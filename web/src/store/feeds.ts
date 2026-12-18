@@ -42,6 +42,19 @@ export function buildTree(feeds: readonly Feed[], folders: readonly Folder[]): T
   }
 }
 
+export function moveFolderOrder(
+  ids: readonly number[],
+  dragId: number,
+  targetId: number,
+  position: 'before' | 'after',
+): number[] {
+  const out = ids.filter((id) => id !== dragId)
+  const targetIndex = out.indexOf(targetId)
+  if (targetIndex < 0) return [...ids]
+  out.splice(position === 'before' ? targetIndex : targetIndex + 1, 0, dragId)
+  return out
+}
+
 export interface UpdateFeedPatch {
   title: string
   feed_url?: string
@@ -88,6 +101,7 @@ export interface FeedsStore {
   moveFeed: (id: number, folderId: number | null) => Promise<void>
   addFolder: (name: string) => Promise<void>
   renameFolder: (id: number, name: string) => Promise<void>
+  reorderFolders: (ids: number[]) => Promise<void>
   deleteFolder: (id: number) => Promise<void>
   refreshAll: () => Promise<void>
   refreshFeed: (id: number) => Promise<void>
@@ -184,6 +198,10 @@ export function createFeedsStore(): FeedsStore {
     },
     renameFolder: async (id, name) => {
       await api.updateFolder(id, name)
+      await reload()
+    },
+    reorderFolders: async (ids) => {
+      await api.reorderFolders(ids)
       await reload()
     },
     deleteFolder: async (id) => {

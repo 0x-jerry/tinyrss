@@ -210,6 +210,7 @@ const en = {
     folder_not_found: 'Folder not found.',
     folder_name_required: 'A folder name is required.',
     folder_name_conflict: 'A folder with that name already exists.',
+    folder_order_invalid: 'Folder order is out of date. Reload and try again.',
     item_id_required: 'An article ID is required.',
     item_not_found: 'Article not found.',
     render_mode_invalid: 'Invalid render mode.',

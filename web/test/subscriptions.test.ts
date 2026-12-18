@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createFeedsStore } from '../src/store/feeds'
+import { createFeedsStore, moveFolderOrder } from '../src/store/feeds'
 import { api } from '../src/api/endpoints'
 import type { Feed, Folder, RefreshResult } from '../src/types/models'
 
@@ -17,6 +17,7 @@ vi.mock('../src/api/endpoints', () => ({
     readAll: vi.fn(),
     createFolder: vi.fn(),
     updateFolder: vi.fn(),
+    reorderFolders: vi.fn(),
     deleteFolder: vi.fn(),
     importOpml: vi.fn(),
     exportOpml: vi.fn(),
@@ -194,6 +195,32 @@ describe('feedsTree provider import/export', () => {
     // reload() pulls feeds+folders once the resumed job is idle.
     expect(api.listFeeds).toHaveBeenCalled()
     expect(provider.state.refresh).toMatchObject({ running: false, total: 3, done: 3 })
+  })
+})
+
+describe('moveFolderOrder', () => {
+  it('moves a folder before or after a target', () => {
+    expect(moveFolderOrder([1, 2, 3], 3, 1, 'before')).toEqual([3, 1, 2])
+    expect(moveFolderOrder([1, 2, 3], 1, 2, 'after')).toEqual([2, 1, 3])
+    expect(moveFolderOrder([1, 2, 3], 1, 1, 'before')).toEqual([1, 2, 3])
+    expect(moveFolderOrder([1, 2, 3], 1, 9, 'after')).toEqual([1, 2, 3])
+  })
+})
+
+describe('feedsTree reorderFolders', () => {
+  it('persists the new folder order and reloads the tree', async () => {
+    const folders = [
+      { id: 1, name: 'A', sort_order: 0 },
+      { id: 2, name: 'B', sort_order: 1 },
+    ] as Folder[]
+    vi.mocked(api.reorderFolders).mockResolvedValue(folders)
+    const provider = withFeedsTree([], folders)
+    await provider.reload()
+
+    await provider.reorderFolders([2, 1])
+
+    expect(api.reorderFolders).toHaveBeenCalledWith([2, 1])
+    expect(api.listFolders).toHaveBeenCalled()
   })
 })
 

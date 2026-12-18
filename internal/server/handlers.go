@@ -423,11 +423,7 @@ func (s *Server) handleRender(w http.ResponseWriter, r *http.Request) {
 		s.repoError(w, err)
 		return
 	}
-	proxyURL := ""
-	if feed, err := s.repo.GetFeed(item.FeedID); err == nil {
-		proxyURL = feed.ProxyURL
-	}
-	body, err := s.fetcher.FetchRender(item.URL, proxyURL)
+	body, err := s.fetcher.FetchRender(item.URL, item.Feed.ProxyURL)
 	if err != nil {
 		writeRenderError(w, codePageLoadFailed, err.Error())
 		return

@@ -2,7 +2,7 @@ import { createGlobalState } from '@vueuse/core'
 import { authStore } from './auth'
 import { createThemeStore } from './theme'
 import { createFeedsStore } from './feeds'
-import { createItemsStore } from './items'
+import { createItemsStore } from './feedItems'
 import { useViewNav } from '../composables/useViewNav'
 import { configureAuth } from '../api/client'
 

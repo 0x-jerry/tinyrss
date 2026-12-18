@@ -2,6 +2,7 @@ package repository
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -71,7 +72,7 @@ func TestRepoCRUDDedupUnread(t *testing.T) {
 		t.Fatalf("create feed: %v", err)
 	}
 
-	first := []Item{
+	first := []FeedItem{
 		{GUID: "a", Title: "One", URL: "https://example.com/1", Content: "c1"},
 		{GUID: "b", Title: "Two", URL: "https://example.com/2", Content: "c2"},
 	}
@@ -129,7 +130,7 @@ func TestRepoSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.AddItems(feed.ID, []Item{
+	if _, err := repo.AddItems(feed.ID, []FeedItem{
 		{GUID: "a", Title: "Golang generics guide", Content: "deep dive"},
 		{GUID: "b", Title: "Rust borrow checker", Content: "ownership"},
 	}); err != nil {
@@ -145,32 +146,85 @@ func TestRepoSearch(t *testing.T) {
 	}
 }
 
-func TestRepoListItemFeedURLs(t *testing.T) {
+func TestRepoListItemFeed(t *testing.T) {
 	repo := newTestRepo(t)
+	folder, err := repo.CreateFolder("Tech")
+	if err != nil {
+		t.Fatal(err)
+	}
 	feed, err := repo.CreateFeed(Feed{
-		Title:    "F",
-		FeedURL:  "https://feed.example/rss",
-		SiteURL:  "https://site.example/",
+		Title:       "F",
+		FeedURL:     "https://feed.example/rss",
+		SiteURL:     "https://site.example/",
+		Description: "desc",
+		ProxyURL:    "http://proxy.example:8080",
+		FolderID:    &folder.ID,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.AddItems(feed.ID, []Item{{GUID: "a", Title: "A"}}); err != nil {
+	if _, err := repo.SetRenderMode(feed.ID, 1); err != nil {
 		t.Fatal(err)
 	}
-	items, _, err := repo.ListItems(ItemFilter{FeedID: feed.ID})
+	if err := repo.RecordFetchResult(feed.ID, `"e1"`, "Mon, 02 Jan 2006 15:04:05 GMT", "", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.AddItems(feed.ID, []FeedItem{
+		{GUID: "a", Title: "A"},
+		{GUID: "b", Title: "B"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	all, _, err := repo.ListItems(ItemFilter{FeedID: feed.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 1 || items[0].FeedSiteURL != feed.SiteURL || items[0].FeedURL != feed.FeedURL {
-		t.Fatalf("list item feed URLs = %+v", items)
+	if err := repo.SetRead(all[0].ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SetStarred(all[0].ID, true); err != nil {
+		t.Fatal(err)
+	}
+
+	want, err := repo.GetFeed(feed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, _, err := repo.ListItems(ItemFilter{FeedID: feed.ID, Starred: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("starred items = %d, want 1", len(items))
+	}
+	if !reflect.DeepEqual(items[0].Feed, want) {
+		t.Fatalf("list item feed = %+v, want %+v", items[0].Feed, want)
 	}
 	detail, err := repo.GetItem(items[0].ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if detail.FeedSiteURL != feed.SiteURL || detail.FeedURL != feed.FeedURL {
-		t.Fatalf("detail feed URLs = %+v", detail)
+	if !reflect.DeepEqual(detail.Feed, want) {
+		t.Fatalf("detail item feed = %+v, want %+v", detail.Feed, want)
+	}
+
+	loose, err := repo.CreateFeed(Feed{Title: "Loose", FeedURL: "https://loose.example/rss"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.AddItems(loose.ID, []FeedItem{{GUID: "c", Title: "C"}}); err != nil {
+		t.Fatal(err)
+	}
+	looseWant, err := repo.GetFeed(loose.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	looseItems, _, err := repo.ListItems(ItemFilter{FeedID: loose.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(looseItems) != 1 || !reflect.DeepEqual(looseItems[0].Feed, looseWant) {
+		t.Fatalf("loose item feed = %+v, want %+v", looseItems, looseWant)
 	}
 }
 
@@ -180,7 +234,7 @@ func TestRepoListItemsOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.AddItems(feed.ID, []Item{
+	if _, err := repo.AddItems(feed.ID, []FeedItem{
 		{GUID: "old", Title: "Old", PublishedAt: "2024-01-01T00:00:00Z"},
 		{GUID: "new", Title: "New", PublishedAt: "2024-03-01T00:00:00Z"},
 		{GUID: "undated", Title: "Undated"},
@@ -442,7 +496,7 @@ func TestSetReadDoesNotRewriteFTS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.AddItems(feed.ID, []Item{{GUID: "g1", Title: "hello", Summary: "world", Content: "body"}}); err != nil {
+	if _, err := repo.AddItems(feed.ID, []FeedItem{{GUID: "g1", Title: "hello", Summary: "world", Content: "body"}}); err != nil {
 		t.Fatal(err)
 	}
 	items, _, err := repo.ListItems(ItemFilter{})
@@ -610,10 +664,10 @@ func TestListFeedsByFolderAndFolderUnread(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.AddItems(inFolder.ID, []Item{{GUID: "a", Title: "A"}, {GUID: "b", Title: "B"}}); err != nil {
+	if _, err := repo.AddItems(inFolder.ID, []FeedItem{{GUID: "a", Title: "A"}, {GUID: "b", Title: "B"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.AddItems(loose.ID, []Item{{GUID: "c", Title: "C"}}); err != nil {
+	if _, err := repo.AddItems(loose.ID, []FeedItem{{GUID: "c", Title: "C"}}); err != nil {
 		t.Fatal(err)
 	}
 

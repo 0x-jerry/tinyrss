@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { buildItemQuery, createItemsStore, scopeKeyOf, parseScopeFilters } from '../src/store/items'
+import { buildItemQuery, createItemsStore, scopeKeyOf, parseScopeFilters } from '../src/store/feedItems'
 import { api } from '../src/api/endpoints'
 import type { ItemsResponse } from '../src/types/models'
 
@@ -12,12 +12,25 @@ vi.mock('../src/api/endpoints', () => ({
   },
 }))
 
-const item = (id: number) => ({
+const item = (id: number, folderId: number | null = null) => ({
   id,
-  feed_id: 1,
-  feed_title: 'f',
-  feed_site_url: 'https://site.example/',
-  feed_url: 'https://feed.example/rss',
+  feed: {
+    id: 1,
+    title: 'f',
+    feed_url: 'https://feed.example/rss',
+    site_url: 'https://site.example/',
+    description: '',
+    proxy_url: '',
+    render_mode: 0,
+    folder_id: folderId,
+    etag: '',
+    last_modified: '',
+    last_fetched_at: '',
+    fetch_error: '',
+    unread: 0,
+    created_at: '',
+    updated_at: '',
+  },
   title: `t${id}`,
   url: '',
   author: '',
@@ -205,7 +218,15 @@ describe('items provider', () => {
     expect(p.state.items[0].is_read).toBe(false)
     await p.markRead(p.state.items[0].id)
     expect(p.state.items[0].is_read).toBe(true)
-    expect(adjustUnread).toHaveBeenCalledWith(1, -1)
+    expect(adjustUnread).toHaveBeenCalledWith(1, -1, null)
+  })
+
+  it('adjusts the feed folder badge using the nested feed folder', async () => {
+    vi.mocked(api.listItems).mockResolvedValue({ items: [item(1, 9)], total: 1, page: 1, limit: 50 })
+    const p = provider()
+    await p.load()
+    await p.markRead(1)
+    expect(adjustUnread).toHaveBeenCalledWith(1, -1, 9)
   })
 
   it('marks all read for the current selection', async () => {
@@ -226,11 +247,11 @@ describe('items provider', () => {
     await p.toggleRead(p.state.items[0].id)
     expect(p.state.items[0].is_read).toBe(true)
     expect(actions).toEqual(['read'])
-    expect(adjustUnread).toHaveBeenLastCalledWith(1, -1)
+    expect(adjustUnread).toHaveBeenLastCalledWith(1, -1, null)
     await p.toggleRead(p.state.items[0].id)
     expect(p.state.items[0].is_read).toBe(false)
     expect(actions).toEqual(['read', 'unread'])
-    expect(adjustUnread).toHaveBeenLastCalledWith(1, 1)
+    expect(adjustUnread).toHaveBeenLastCalledWith(1, 1, null)
   })
 
   it('openItem marks read optimistically and decrements the feed badge', async () => {
@@ -238,7 +259,7 @@ describe('items provider', () => {
     await p.load()
     await p.openItem(p.state.items[0].id)
     expect(p.state.items[0].is_read).toBe(true)
-    expect(adjustUnread).toHaveBeenCalledWith(1, -1)
+    expect(adjustUnread).toHaveBeenCalledWith(1, -1, null)
   })
 
   it('openItem selects synchronously', async () => {

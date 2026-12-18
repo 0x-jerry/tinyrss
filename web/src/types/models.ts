@@ -33,14 +33,10 @@ export interface DiscoveredFeed {
   description: string
 }
 
-// Item as returned by the list endpoint (no summary/content).
-export interface Item {
+// FeedItem as returned by the list endpoint (no summary/content).
+export interface FeedItem {
   id: number
-  feed_id: number
-  feed_title: string
-  feed_site_url: string
-  feed_url: string
-  folder_id?: number | null
+  feed: Feed
   title: string
   url: string
   author: string
@@ -50,14 +46,14 @@ export interface Item {
   created_at: string
 }
 
-// Item as returned by the detail endpoint: list fields plus summary/content.
-export interface ItemDetail extends Item {
+// FeedItem as returned by the detail endpoint: list fields plus summary/content.
+export interface ItemDetail extends FeedItem {
   summary: string
   content: string
 }
 
 export interface ItemsResponse {
-  items: Item[]
+  items: FeedItem[]
   total: number
   page: number
   limit: number

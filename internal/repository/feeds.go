@@ -16,6 +16,11 @@ func scanFeed(sc interface{ Scan(...any) error }) (Feed, error) {
 	var lastFetched sql.NullString
 	err := sc.Scan(&f.ID, &f.Title, &f.FeedURL, &f.SiteURL, &f.Description, &f.ProxyURL, &f.RenderMode, &folderID,
 		&f.ETag, &f.LastModified, &lastFetched, &f.FetchError, &f.CreatedAt, &f.UpdatedAt, &f.Unread)
+	applyFeedNulls(&f, folderID, lastFetched)
+	return f, err
+}
+
+func applyFeedNulls(f *Feed, folderID sql.NullInt64, lastFetched sql.NullString) {
 	if folderID.Valid {
 		id := int(folderID.Int64)
 		f.FolderID = &id
@@ -23,7 +28,6 @@ func scanFeed(sc interface{ Scan(...any) error }) (Feed, error) {
 	if lastFetched.Valid {
 		f.LastFetchedAt = lastFetched.String
 	}
-	return f, err
 }
 
 // feedExistsFolder reports whether a folder id is present, for FK checks.

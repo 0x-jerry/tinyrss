@@ -65,15 +65,11 @@ type Settings struct {
 	MinRefreshGapSeconds      int `json:"min_refresh_gap_seconds"`
 }
 
-// Item is both the list and detail representation. Summary/Content are only
+// FeedItem is both the list and detail representation. Summary/Content are only
 // populated on detail requests and omitted (omitempty) from list responses.
-type Item struct {
+type FeedItem struct {
 	ID          int    `json:"id"`
-	FeedID      int    `json:"feed_id"`
-	FeedTitle   string `json:"feed_title"`
-	FeedSiteURL string `json:"feed_site_url"`
-	FeedURL     string `json:"feed_url"`
-	FolderID    *int   `json:"folder_id"`
+	Feed        Feed   `json:"feed"`
 	GUID        string `json:"-"`
 	Title       string `json:"title"`
 	URL         string `json:"url"`

@@ -3,8 +3,8 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useVirtualList, useIntersectionObserver } from '@vueuse/core'
 import { useStore } from '../../store'
 import { useViewNav } from '../../composables/useViewNav'
-import type { Filter } from '../../store/items'
-import type { Item } from '../../types/models'
+import type { Filter } from '../../store/feedItems'
+import type { FeedItem } from '../../types/models'
 import Button from '../shared/Button.vue'
 import EmptyState from '../shared/EmptyState.vue'
 import SiteFavicon from '../shared/SiteFavicon.vue'
@@ -41,7 +41,7 @@ const filterOptions = computed<{ value: Filter; label: string; icon: string }[]>
 const search = ref('')
 const loadTrigger = ref<HTMLElement | null>(null)
 
-const source = computed<Item[]>(() => items.state.items)
+const source = computed<FeedItem[]>(() => items.state.items)
 const { list: rows, containerProps, wrapperProps } = useVirtualList(source, { itemHeight: ITEM_HEIGHT })
 
 // When the list pane becomes the active mobile screen again (returning from the
@@ -72,7 +72,7 @@ useIntersectionObserver(loadTrigger, async ([entry]) => {
   if (entry.isIntersecting) await items.nextPage()
 })
 
-function select(item: Item) {
+function select(item: FeedItem) {
   // Open the reader immediately (openItem commits the selection synchronously),
   // then let the detail fetch fill it in behind the reader's loading overlay.
   items.openItem(item.id).catch((e) => toast.fromError(e))
@@ -95,7 +95,7 @@ async function runSearch() {
   }
 }
 
-async function toggleStar(item: Item) {
+async function toggleStar(item: FeedItem) {
   try {
     await items.toggleStar(item.id)
   } catch (e) {
@@ -159,8 +159,8 @@ const refreshBusy = computed(() => refresh.isLoading || (nav.state.feedId == nul
 
 const hasMore = computed(() => items.state.page * items.state.limit < items.state.total)
 
-function faviconUrl(item: Item): string {
-  return item.feed_site_url || item.feed_url
+function faviconUrl(item: FeedItem): string {
+  return item.feed.site_url || item.feed.feed_url
 }
 
 function dateLabel(iso: string): string {
@@ -259,7 +259,7 @@ function dateLabel(iso: string): string {
             <div class="row__meta">
               <span class="row__meta-text">
                 <SiteFavicon :url="faviconUrl(data)" :size="12" class="row__feed-icon" />
-                {{ data.feed_title }}<template v-if="data.author"> · {{ data.author }}</template>
+                {{ data.feed.title }}<template v-if="data.author"> · {{ data.author }}</template>
               </span>
               <span class="row__date"><time :datetime="data.published_at">{{ dateLabel(data.published_at) }}</time></span>
             </div>

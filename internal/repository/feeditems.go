@@ -9,7 +9,7 @@ import (
 // AddItems upserts parsed items keyed by (feed_id, guid). Newly inserted rows
 // default to unread; existing rows keep their read/star state while their
 // metadata is refreshed. Returns the count of new (unread) items.
-func (r *Repo) AddItems(feedID int, items []Item) (int, error) {
+func (r *Repo) AddItems(feedID int, items []FeedItem) (int, error) {
 	if len(items) == 0 {
 		return 0, nil
 	}
@@ -59,8 +59,11 @@ func nullTime(s string) any {
 	return s
 }
 
+const itemFeedCols = `f.id, f.title, f.feed_url, f.site_url, f.description, f.proxy_url, f.render_mode, f.folder_id,
+	f.etag, f.last_modified, f.last_fetched_at, f.fetch_error, f.created_at, f.updated_at, COALESCE(u.unread, 0)`
+
 // ListItems returns the paginated, filtered items plus the total matching count.
-func (r *Repo) ListItems(filter ItemFilter) ([]Item, int, error) {
+func (r *Repo) ListItems(filter ItemFilter) ([]FeedItem, int, error) {
 	page := filter.Page
 	if page < 1 {
 		page = 1
@@ -81,10 +84,12 @@ func (r *Repo) ListItems(filter ItemFilter) ([]Item, int, error) {
 		return nil, 0, err
 	}
 
-	listQuery := `SELECT it.id, it.feed_id, f.title AS feed_title, f.site_url, f.feed_url, f.folder_id,
-		it.title, it.url, it.author, it.published_at, it.is_read, it.is_starred, it.created_at
-		FROM items it JOIN feeds f ON f.id = it.feed_id WHERE ` + where +
-		` ORDER BY ` + itemOrder(filter) + ` LIMIT ? OFFSET ?`
+	listQuery := `SELECT it.id, it.title, it.url, it.author, it.published_at, it.is_read, it.is_starred, it.created_at, ` +
+		itemFeedCols + `
+		FROM items it JOIN feeds f ON f.id = it.feed_id
+		LEFT JOIN (SELECT feed_id, COUNT(*) AS unread FROM items WHERE is_read = 0 GROUP BY feed_id) u
+			ON u.feed_id = f.id
+		WHERE ` + where + ` ORDER BY ` + itemOrder(filter) + ` LIMIT ? OFFSET ?`
 	args = append(args, limit, (page-1)*limit)
 
 	rows, err := r.DB.Query(listQuery, args...)
@@ -92,19 +97,18 @@ func (r *Repo) ListItems(filter ItemFilter) ([]Item, int, error) {
 		return nil, 0, err
 	}
 	defer rows.Close()
-	out := []Item{}
+	out := []FeedItem{}
 	for rows.Next() {
-		var it Item
+		var it FeedItem
 		var folderID sql.NullInt64
-		var author, pub, created sql.NullString
-		if err := rows.Scan(&it.ID, &it.FeedID, &it.FeedTitle, &it.FeedSiteURL, &it.FeedURL, &folderID,
-			&it.Title, &it.URL, &author, &pub, &it.IsRead, &it.IsStarred, &created); err != nil {
+		var author, pub, created, lastFetched sql.NullString
+		if err := rows.Scan(&it.ID, &it.Title, &it.URL, &author, &pub, &it.IsRead, &it.IsStarred, &created,
+			&it.Feed.ID, &it.Feed.Title, &it.Feed.FeedURL, &it.Feed.SiteURL, &it.Feed.Description, &it.Feed.ProxyURL,
+			&it.Feed.RenderMode, &folderID, &it.Feed.ETag, &it.Feed.LastModified, &lastFetched,
+			&it.Feed.FetchError, &it.Feed.CreatedAt, &it.Feed.UpdatedAt, &it.Feed.Unread); err != nil {
 			return nil, 0, err
 		}
-		if folderID.Valid {
-			id := int(folderID.Int64)
-			it.FolderID = &id
-		}
+		applyFeedNulls(&it.Feed, folderID, lastFetched)
 		if author.Valid {
 			it.Author = author.String
 		}
@@ -165,22 +169,25 @@ func ftsQuery(q string) string {
 	return strings.Join(parts, " ")
 }
 
-func (r *Repo) GetItem(id int) (Item, error) {
-	var it Item
+func (r *Repo) GetItem(id int) (FeedItem, error) {
+	var it FeedItem
 	var folderID sql.NullInt64
-	var author, pub, created sql.NullString
-	err := r.DB.QueryRow(`SELECT it.id, it.feed_id, f.title, f.site_url, f.feed_url, f.folder_id,
-		it.title, it.url, it.author, it.summary, it.content, it.published_at, it.is_read, it.is_starred, it.created_at
-		FROM items it JOIN feeds f ON f.id = it.feed_id WHERE it.id = ?`, id).
-		Scan(&it.ID, &it.FeedID, &it.FeedTitle, &it.FeedSiteURL, &it.FeedURL, &folderID,
-			&it.Title, &it.URL, &author, &it.Summary, &it.Content, &pub, &it.IsRead, &it.IsStarred, &created)
+	var author, pub, created, lastFetched sql.NullString
+	err := r.DB.QueryRow(`SELECT it.id, it.title, it.url, it.author, it.summary, it.content,
+		it.published_at, it.is_read, it.is_starred, it.created_at, `+itemFeedCols+`
+		FROM items it JOIN feeds f ON f.id = it.feed_id
+		LEFT JOIN (SELECT feed_id, COUNT(*) AS unread FROM items WHERE is_read = 0 GROUP BY feed_id) u
+			ON u.feed_id = f.id
+		WHERE it.id = ?`, id).
+		Scan(&it.ID, &it.Title, &it.URL, &author, &it.Summary, &it.Content,
+			&pub, &it.IsRead, &it.IsStarred, &created,
+			&it.Feed.ID, &it.Feed.Title, &it.Feed.FeedURL, &it.Feed.SiteURL, &it.Feed.Description, &it.Feed.ProxyURL,
+			&it.Feed.RenderMode, &folderID, &it.Feed.ETag, &it.Feed.LastModified, &lastFetched,
+			&it.Feed.FetchError, &it.Feed.CreatedAt, &it.Feed.UpdatedAt, &it.Feed.Unread)
 	if err == sql.ErrNoRows {
 		return it, ErrNotFound{what: "item", code: "item_not_found"}
 	}
-	if folderID.Valid {
-		id := int(folderID.Int64)
-		it.FolderID = &id
-	}
+	applyFeedNulls(&it.Feed, folderID, lastFetched)
 	if author.Valid {
 		it.Author = author.String
 	}

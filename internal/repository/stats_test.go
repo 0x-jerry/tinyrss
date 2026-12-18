@@ -20,14 +20,14 @@ func TestGetFeedStats(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if n, err := repo.AddItems(a.ID, []Item{
+	if n, err := repo.AddItems(a.ID, []FeedItem{
 		{GUID: "a1", Title: "t", PublishedAt: "2024-05-01 10:00:00"},
 		{GUID: "a2", Title: "t", PublishedAt: "2024-05-01 12:00:00"},
 		{GUID: "a3", Title: "t", PublishedAt: "2024-05-02 09:00:00"},
 	}); err != nil || n != 3 {
 		t.Fatalf("add A items: n=%d err=%v", n, err)
 	}
-	if n, err := repo.AddItems(b.ID, []Item{
+	if n, err := repo.AddItems(b.ID, []FeedItem{
 		{GUID: "b1", Title: "t", PublishedAt: "2024-06-10 08:00:00"},
 	}); err != nil || n != 1 {
 		t.Fatalf("add B items: n=%d err=%v", n, err)

@@ -1,7 +1,7 @@
 import { reactive, readonly } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { api } from '../api/endpoints'
-import type { Item } from '../types/models'
+import type { FeedItem } from '../types/models'
 
 export type Filter = 'all' | 'unread' | 'starred'
 
@@ -39,7 +39,7 @@ const scopeFiltersSerializer = {
 }
 
 export interface ItemsState {
-  items: Item[]
+  items: FeedItem[]
   total: number
   page: number
   limit: number
@@ -150,7 +150,7 @@ export function createItemsStore(deps: ItemsDeps): ItemsStore {
     }
   }
 
-  function patch(id: number, patch: Partial<Item>) {
+  function patch(id: number, patch: Partial<FeedItem>) {
     const item = raw.items.find((i) => i.id === id)
     if (item) Object.assign(item, patch)
   }
@@ -163,8 +163,7 @@ export function createItemsStore(deps: ItemsDeps): ItemsStore {
     patch(id, { is_read: read })
     if (item) {
       const delta = read ? -1 : 1
-      if (item.folder_id !== undefined) deps.adjustUnread?.(item.feed_id, delta, item.folder_id)
-      else deps.adjustUnread?.(item.feed_id, delta)
+      deps.adjustUnread?.(item.feed.id, delta, item.feed.folder_id)
     }
     await api.setItemState(id, read ? 'read' : 'unread')
   }
@@ -179,7 +178,7 @@ export function createItemsStore(deps: ItemsDeps): ItemsStore {
 
   return {
     // read-only runtime guard from Vue's readonly(); items stays mutable-typed so
-    // the virtual list (useVirtualList) receives Item[] without a component-side cast.
+    // the virtual list (useVirtualList) receives FeedItem[] without a component-side cast.
     state: readonly(raw) as Readonly<ItemsState>,
     load: () => fetchPage(1, true, true),
     nextPage: async () => {

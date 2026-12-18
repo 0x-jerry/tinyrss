@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -237,7 +238,7 @@ func TestFeedLifecycleAndItems(t *testing.T) {
 		t.Fatalf("items: %d %s", resp.StatusCode, body)
 	}
 	list := decode[struct {
-		Items []repository.Item `json:"items"`
+		Items []repository.FeedItem `json:"items"`
 		Total int          `json:"total"`
 	}](t, body)
 	if list.Total != 1 || len(list.Items) != 1 {
@@ -247,8 +248,38 @@ func TestFeedLifecycleAndItems(t *testing.T) {
 	if item.Content != "" || item.Summary != "" {
 		t.Error("list items must not include content/summary")
 	}
+	var rawList struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(body, &rawList); err != nil {
+		t.Fatalf("decode raw items: %v", err)
+	}
+	rawItem := rawList.Items[0]
+	for _, key := range []string{"feed_id", "feed_title", "feed_site_url", "feed_url", "folder_id"} {
+		if _, ok := rawItem[key]; ok {
+			t.Errorf("item JSON still has flat field %q", key)
+		}
+	}
+	feedJSON, ok := rawItem["feed"].(map[string]any)
+	if !ok {
+		t.Fatalf("item feed is not an object: %s", body)
+	}
+	for _, key := range []string{"id", "title", "feed_url", "site_url", "description", "proxy_url", "render_mode",
+		"folder_id", "etag", "last_modified", "last_fetched_at", "fetch_error", "unread", "created_at", "updated_at"} {
+		if _, ok := feedJSON[key]; !ok {
+			t.Errorf("item feed JSON missing %q", key)
+		}
+	}
+	resp, body = do(t, ts, "GET", "/api/feeds/"+itoa(feed.ID), token, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("get feed: %d %s", resp.StatusCode, body)
+	}
+	apiFeed := decode[repository.Feed](t, body)
+	if !reflect.DeepEqual(item.Feed, apiFeed) {
+		t.Fatalf("item feed = %+v, want %+v", item.Feed, apiFeed)
+	}
 	resp, body = do(t, ts, "GET", "/api/items/"+itoa(item.ID), token, nil)
-	detail := decode[repository.Item](t, body)
+	detail := decode[repository.FeedItem](t, body)
 	if detail.Summary != "sum" {
 		t.Fatalf("detail summary = %q", detail.Summary)
 	}
@@ -389,7 +420,7 @@ func TestStatsAndReadAll(t *testing.T) {
 	ts, repo := newTestServer(t)
 	folder, _ := repo.CreateFolder("F")
 	feed, _ := repo.CreateFeed(repository.Feed{Title: "B", FeedURL: "https://b.example/rss", FolderID: &folder.ID})
-	repo.AddItems(feed.ID, []repository.Item{
+	repo.AddItems(feed.ID, []repository.FeedItem{
 		{GUID: "a", Title: "one"},
 		{GUID: "b", Title: "two"},
 	})
@@ -488,7 +519,7 @@ func TestRenderEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.AddItems(feed.ID, []repository.Item{
+	if _, err := repo.AddItems(feed.ID, []repository.FeedItem{
 		{GUID: "art", Title: "Art", URL: upstream.URL + "/art"},
 		{GUID: "err", Title: "Err", URL: upstream.URL + "/err"},
 		{GUID: "bad", Title: "Bad", URL: "file:///etc/passwd"},
@@ -684,7 +715,7 @@ func TestFeedStatsEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.AddItems(feed.ID, []repository.Item{
+	if _, err := repo.AddItems(feed.ID, []repository.FeedItem{
 		{GUID: "a1", Title: "t", PublishedAt: "2024-05-01 10:00:00"},
 	}); err != nil {
 		t.Fatal(err)
@@ -831,7 +862,7 @@ func TestRenderUsesFeedProxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.AddItems(feed.ID, []repository.Item{{GUID: "art", Title: "Art", URL: "http://feed.invalid/art"}}); err != nil {
+	if _, err := repo.AddItems(feed.ID, []repository.FeedItem{{GUID: "art", Title: "Art", URL: "http://feed.invalid/art"}}); err != nil {
 		t.Fatal(err)
 	}
 	items, _, err := repo.ListItems(repository.ItemFilter{FeedID: feed.ID})

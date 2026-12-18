@@ -48,7 +48,7 @@ interface ReaderData {
 const feed = computed(() => {
   const d = currentListItem.value
   if (!d) return null
-  return feedsTree.state.feeds.find((f) => f.id === d.feed_id) ?? null
+  return feedsTree.state.feeds.find((f) => f.id === d.feed.id) ?? null
 })
 
 const currentRenderMode = computed(() => feed.value?.render_mode ?? 0)
@@ -116,7 +116,7 @@ const neighbors = computed(() => {
 watch(
   () => {
     const item = currentListItem.value
-    return item && !feed.value ? item.feed_id : null
+    return item && !feed.value ? item.feed.id : null
   },
   (feedId) => {
     if (feedId == null) return
@@ -260,7 +260,7 @@ function openUrl() {
       :html="contentHtml"
       :title="currentListItem?.title"
       :url="currentListItem?.url"
-      :feed-title="currentListItem?.feed_title"
+      :feed-title="currentListItem?.feed.title"
       :author="currentListItem?.author"
       :published-label="publishedLabel"
       @feed-title-click="onFeedTitleClick"

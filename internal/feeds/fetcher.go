@@ -424,15 +424,15 @@ func resolveItemURL(link, feedURL string) string {
 	return origin.ResolveReference(ref).String()
 }
 
-// normalizeItems maps a gofeed.Feed into our Item rows. Item links are resolved
+// normalizeItems maps a gofeed.Feed into our FeedItem rows. Item links are resolved
 // against feedURL so a bare path never lands in the database. GUID falls back
 // to link/title; malformed or missing dates fall back to a fixed oldest time
 // (1900-01-01 00:00:00).
-func normalizeItems(pf *gofeed.Feed, feedURL string) []repository.Item {
+func normalizeItems(pf *gofeed.Feed, feedURL string) []repository.FeedItem {
 	// The oldest representable value we store: items whose publish date could
 	// not be parsed sort to the bottom of the newest-first list, not the top.
 	const oldest = "1900-01-01 00:00:00"
-	items := make([]repository.Item, 0, len(pf.Items))
+	items := make([]repository.FeedItem, 0, len(pf.Items))
 	for _, it := range pf.Items {
 		guid := it.GUID
 		if guid == "" {
@@ -453,7 +453,7 @@ func normalizeItems(pf *gofeed.Feed, feedURL string) []repository.Item {
 		if it.Author != nil {
 			author = it.Author.Name
 		}
-		items = append(items, repository.Item{
+		items = append(items, repository.FeedItem{
 			GUID:        guid,
 			Title:       strings.TrimSpace(it.Title),
 			URL:         resolveItemURL(it.Link, feedURL),

@@ -57,6 +57,7 @@ onMounted(() => {
 })
 
 const newFolderName = ref('')
+const newFolderInput = ref<HTMLInputElement | null>(null)
 const confirmOpen = ref(false)
 const pendingDelete = ref<{ kind: 'feed' | 'folder'; id: number; name: string } | null>(null)
 const draggingFeedId = ref<number | null>(null)
@@ -184,7 +185,11 @@ defineExpose({ scrollToFeed })
 
 const addFolder = useLoading(async () => {
   const name = newFolderName.value.trim()
-  if (!name) return
+  if (!name) {
+    toast.error(t('errors.folder_name_required'))
+    newFolderInput.value?.focus()
+    return
+  }
   try {
     await feeds.addFolder(name)
     newFolderName.value = ''
@@ -507,7 +512,7 @@ const deleteMessage = computed(() => {
 
     <footer class="feeds__footer">
       <form class="add" @submit.prevent="addFolder">
-        <input v-model="newFolderName" class="add__input" :placeholder="t('feeds.newFolderPlaceholder')" :aria-label="t('feeds.newFolderPlaceholder')" />
+        <input ref="newFolderInput" v-model="newFolderName" class="add__input" :placeholder="t('feeds.newFolderPlaceholder')" :aria-label="t('feeds.newFolderPlaceholder')" />
         <Button size="sm" type="submit" :title="t('feeds.addFolder')" :loading="addFolder.isLoading"><span aria-hidden="true" class="i-lucide-plus text-[16px]" /></Button>
       </form>
       <div class="footer__bar">

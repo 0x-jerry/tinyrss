@@ -315,6 +315,7 @@ async function dropFolder(targetId: number) {
 }
 
 function folderIcon(id: number): string {
+  if (feeds.isFolderLoading(id)) return 'i-lucide-loader-circle spin'
   return isCollapsed(id) ? 'i-lucide-folder' : 'i-lucide-folder-open'
 }
 
@@ -323,6 +324,7 @@ function folderTitle(id: number): string {
 }
 
 function uncategorizedFolderIcon(): string {
+  if (feeds.isFolderLoading(null)) return 'i-lucide-loader-circle spin'
   return uncategorizedCollapsed.value ? 'i-lucide-folder' : 'i-lucide-folder-open'
 }
 

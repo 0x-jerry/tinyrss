@@ -99,6 +99,7 @@ export interface FeedsTreeState {
   folders: Folder[]
   tree: TreeShape
   loading: boolean
+  loadingFolders: string[]
   refresh: RefreshState
   totalFeeds: number
   totalUnread: number
@@ -109,6 +110,7 @@ export interface FeedsStore {
   reload: () => Promise<void>
   loadFolder: (folderId: number | null) => Promise<void>
   loadAllFeeds: () => Promise<void>
+  isFolderLoading: (folderId: number | null) => boolean
   ensureFeed: (id: number) => Promise<Feed>
   /** Adjust a feed's unread count by delta (e.g. an item marked read/unread) and rebuild derived badges. */
   adjustUnread: (feedId: number, delta: number, folderId?: number | null) => void
@@ -143,6 +145,7 @@ export function createFeedsStore(): FeedsStore {
       totalUnread: 0,
     },
     loading: false,
+    loadingFolders: [],
     refresh: { running: false, total: 0, done: 0, failed: 0, newItems: 0, currentTitle: '' },
     totalFeeds: 0,
     totalUnread: 0,
@@ -246,6 +249,7 @@ export function createFeedsStore(): FeedsStore {
     if (loadedFolders.has(key)) return
     const pending = pendingFolders.get(key)
     if (pending) return pending
+    raw.loadingFolders.push(key)
     const task = (async () => {
       const fetched = await api.listFeeds(folderId)
       raw.feeds = raw.feeds.filter((f) => f.folder_id !== folderId).concat(fetched)
@@ -257,12 +261,15 @@ export function createFeedsStore(): FeedsStore {
       await task
     } finally {
       pendingFolders.delete(key)
+      raw.loadingFolders = raw.loadingFolders.filter((k) => k !== key)
     }
   }
 
   async function loadAllFeeds() {
     if (allLoaded) return
     if (pendingAll) return pendingAll
+    const keys = [UNCATEGORIZED_KEY, ...raw.folders.map((f) => folderKey(f.id))]
+    raw.loadingFolders = [...new Set([...raw.loadingFolders, ...keys])]
     const task = (async () => {
       const feeds = await api.listFeeds()
       raw.feeds = feeds
@@ -276,6 +283,7 @@ export function createFeedsStore(): FeedsStore {
       await task
     } finally {
       pendingAll = null
+      raw.loadingFolders = raw.loadingFolders.filter((k) => !keys.includes(k))
     }
   }
 
@@ -302,6 +310,7 @@ export function createFeedsStore(): FeedsStore {
     reload,
     loadFolder,
     loadAllFeeds,
+    isFolderLoading: (folderId) => raw.loadingFolders.includes(folderKey(folderId)),
     ensureFeed,
     adjustUnread(feedId: number, delta: number, folderId?: number | null) {
       const feed = raw.feeds.find((f) => f.id === feedId)

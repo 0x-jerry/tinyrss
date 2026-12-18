@@ -1,6 +1,6 @@
 export * from './contentDoc'
 export * from './date'
 export * from './duration'
-export * from './feedIcon'
+export * from './siteFavicon'
 export * from './renderMode'
 export * from './series'

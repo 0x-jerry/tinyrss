@@ -38,6 +38,8 @@ export interface Item {
   id: number
   feed_id: number
   feed_title: string
+  feed_site_url: string
+  feed_url: string
   folder_id?: number | null
   title: string
   url: string

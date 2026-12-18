@@ -14,7 +14,7 @@ import pkg from '../../../package.json'
 import Button from '../shared/Button.vue'
 import AppMark from '../shared/AppMark.vue'
 import Badge from '../shared/Badge.vue'
-import FeedIcon from '../shared/FeedIcon.vue'
+import SiteFavicon from '../shared/SiteFavicon.vue'
 import Tooltip from '../shared/Tooltip.vue'
 import ConfirmDialog from '../shared/ConfirmDialog.vue'
 import SettingsModal from './SettingsModal.vue'
@@ -447,7 +447,7 @@ const deleteMessage = computed(() => {
                 @dragstart="onDragStart(feed, $event)"
                 @dragend="onDragEnd"
               >
-                <FeedIcon :feed="feed" :size="14" />
+                <SiteFavicon :url="feed.site_url || feed.feed_url" :size="14" />
                 <span class="row__label row__label--clip">{{ feed.title }}</span>
                 <Badge :count="feed.unread" />
                 <span v-if="feed.fetch_error" class="feed__err" :aria-label="t('feeds.fetchError')" />
@@ -490,7 +490,7 @@ const deleteMessage = computed(() => {
                 @dragstart="onDragStart(feed, $event)"
                 @dragend="onDragEnd"
               >
-                <FeedIcon :feed="feed" :size="14" />
+                <SiteFavicon :url="feed.site_url || feed.feed_url" :size="14" />
                 <span class="row__label row__label--clip">{{ feed.title }}</span>
                 <Badge :count="feed.unread" />
                 <span v-if="feed.fetch_error" class="feed__err" :aria-label="t('feeds.fetchError')" />

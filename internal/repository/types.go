@@ -71,6 +71,8 @@ type Item struct {
 	ID          int    `json:"id"`
 	FeedID      int    `json:"feed_id"`
 	FeedTitle   string `json:"feed_title"`
+	FeedSiteURL string `json:"feed_site_url"`
+	FeedURL     string `json:"feed_url"`
 	FolderID    *int   `json:"folder_id"`
 	GUID        string `json:"-"`
 	Title       string `json:"title"`

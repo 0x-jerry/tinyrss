@@ -1,21 +1,26 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { feedIconUrl, type FeedIconSource } from '../../helpers/feedIcon'
+import { siteFaviconUrl } from '../../helpers/siteFavicon'
 
-const props = withDefaults(defineProps<{ feed?: FeedIconSource | null; size?: number }>(), {
-  feed: null,
+export interface SiteFaviconProps {
+  url?: string
+  size?: number
+}
+
+const props = withDefaults(defineProps<SiteFaviconProps>(), {
+  url: '',
   size: 16,
 })
 
-const src = computed(() => feedIconUrl(props.feed, 32))
+const src = computed(() => siteFaviconUrl(props.url, 32))
 // Start with the RSS glyph; only swap to the favicon once the image has
 // actually decoded (a 200 still has to download), so a slow or unreachable
 // icon never leaves an empty box.
 const loaded = ref(false)
 const failed = ref(false)
 
-// A new feed (or a feed whose site changed) starts from the glyph again so the
-// stale icon isn't shown while the fresh one loads.
+// A new URL starts from the glyph again so the stale icon isn't shown while
+// the fresh one loads.
 watch(src, () => {
   loaded.value = false
   failed.value = false
@@ -27,12 +32,12 @@ const boxStyle = computed(() => ({ width: props.size + 'px', height: props.size 
 </script>
 
 <template>
-  <span class="feed-icon" :style="boxStyle">
+  <span class="site-favicon" :style="boxStyle">
     <!-- Shown until the favicon loads (and retained as the fallback on error). -->
     <span
       v-if="!loaded || failed"
       aria-hidden="true"
-      class="i-lucide-rss feed-icon__glyph"
+      class="i-lucide-rss site-favicon__glyph"
       :style="{ fontSize: size + 'px' }"
     />
     <!-- Kept mounted so it can request/decode; revealed on load. -->
@@ -43,8 +48,8 @@ const boxStyle = computed(() => ({ width: props.size + 'px', height: props.size 
       aria-hidden="true"
       loading="lazy"
       decoding="async"
-      class="feed-icon__img"
-      :class="{ 'feed-icon__img--ready': loaded }"
+      class="site-favicon__img"
+      :class="{ 'site-favicon__img--ready': loaded }"
       @load="loaded = true"
       @error="failed = true"
     />
@@ -52,7 +57,7 @@ const boxStyle = computed(() => ({ width: props.size + 'px', height: props.size 
 </template>
 
 <style scoped>
-.feed-icon {
+.site-favicon {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -62,7 +67,7 @@ const boxStyle = computed(() => ({ width: props.size + 'px', height: props.size 
 }
 /* The icon box is a fixed square; the glyph and the loaded image occupy the
    same cell. The image is overlaid on the glyph and only painted once loaded. */
-.feed-icon__img {
+.site-favicon__img {
   position: absolute;
   width: 100%;
   height: 100%;
@@ -71,12 +76,12 @@ const boxStyle = computed(() => ({ width: props.size + 'px', height: props.size 
   opacity: 0;
   transition: opacity 0.15s ease;
 }
-.feed-icon__img--ready {
+.site-favicon__img--ready {
   opacity: 1;
 }
 /* UnoCSS renders .i-lucide-rss as an inline-block sized by font-size; the
    colour follows currentColor so it adapts to light/dark themes. */
-.feed-icon__glyph {
+.site-favicon__glyph {
   display: block;
 }
 </style>

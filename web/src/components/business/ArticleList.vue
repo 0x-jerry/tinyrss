@@ -7,7 +7,7 @@ import type { Filter } from '../../store/items'
 import type { Item } from '../../types/models'
 import Button from '../shared/Button.vue'
 import EmptyState from '../shared/EmptyState.vue'
-import FeedIcon from '../shared/FeedIcon.vue'
+import SiteFavicon from '../shared/SiteFavicon.vue'
 import { useApiToast } from '../../api/useApiToast'
 import { useI18n } from '../../i18n/useI18n'
 import { useLoading } from '../../composables/useLoading'
@@ -159,10 +159,8 @@ const refreshBusy = computed(() => refresh.isLoading || (nav.state.feedId == nul
 
 const hasMore = computed(() => items.state.page * items.state.limit < items.state.total)
 
-// O(1) feed lookup for the virtualized article rows, which carry only feed_id.
-const feedById = computed(() => new Map(feeds.state.feeds.map((f) => [f.id, f])))
-function feedFor(item: Item) {
-  return feedById.value.get(item.feed_id) ?? null
+function faviconUrl(item: Item): string {
+  return item.feed_site_url || item.feed_url
 }
 
 function dateLabel(iso: string): string {
@@ -260,7 +258,7 @@ function dateLabel(iso: string): string {
             <div class="row__title">{{ data.is_read ? '' : '● ' }}{{ data.title }}</div>
             <div class="row__meta">
               <span class="row__meta-text">
-                <FeedIcon :feed="feedFor(data)" :size="12" class="row__feed-icon" />
+                <SiteFavicon :url="faviconUrl(data)" :size="12" class="row__feed-icon" />
                 {{ data.feed_title }}<template v-if="data.author"> · {{ data.author }}</template>
               </span>
               <span class="row__date"><time :datetime="data.published_at">{{ dateLabel(data.published_at) }}</time></span>

@@ -145,6 +145,35 @@ func TestRepoSearch(t *testing.T) {
 	}
 }
 
+func TestRepoListItemFeedURLs(t *testing.T) {
+	repo := newTestRepo(t)
+	feed, err := repo.CreateFeed(Feed{
+		Title:    "F",
+		FeedURL:  "https://feed.example/rss",
+		SiteURL:  "https://site.example/",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.AddItems(feed.ID, []Item{{GUID: "a", Title: "A"}}); err != nil {
+		t.Fatal(err)
+	}
+	items, _, err := repo.ListItems(ItemFilter{FeedID: feed.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].FeedSiteURL != feed.SiteURL || items[0].FeedURL != feed.FeedURL {
+		t.Fatalf("list item feed URLs = %+v", items)
+	}
+	detail, err := repo.GetItem(items[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail.FeedSiteURL != feed.SiteURL || detail.FeedURL != feed.FeedURL {
+		t.Fatalf("detail feed URLs = %+v", detail)
+	}
+}
+
 func TestRepoListItemsOrder(t *testing.T) {
 	repo := newTestRepo(t)
 	feed, err := repo.CreateFeed(Feed{Title: "F", FeedURL: "https://example.com/rss"})

@@ -81,8 +81,8 @@ func (r *Repo) ListItems(filter ItemFilter) ([]Item, int, error) {
 		return nil, 0, err
 	}
 
-	listQuery := `SELECT it.id, it.feed_id, f.title AS feed_title, f.folder_id, it.title, it.url, it.author,
-		it.published_at, it.is_read, it.is_starred, it.created_at
+	listQuery := `SELECT it.id, it.feed_id, f.title AS feed_title, f.site_url, f.feed_url, f.folder_id,
+		it.title, it.url, it.author, it.published_at, it.is_read, it.is_starred, it.created_at
 		FROM items it JOIN feeds f ON f.id = it.feed_id WHERE ` + where +
 		` ORDER BY ` + itemOrder(filter) + ` LIMIT ? OFFSET ?`
 	args = append(args, limit, (page-1)*limit)
@@ -97,8 +97,8 @@ func (r *Repo) ListItems(filter ItemFilter) ([]Item, int, error) {
 		var it Item
 		var folderID sql.NullInt64
 		var author, pub, created sql.NullString
-		if err := rows.Scan(&it.ID, &it.FeedID, &it.FeedTitle, &folderID, &it.Title, &it.URL, &author,
-			&pub, &it.IsRead, &it.IsStarred, &created); err != nil {
+		if err := rows.Scan(&it.ID, &it.FeedID, &it.FeedTitle, &it.FeedSiteURL, &it.FeedURL, &folderID,
+			&it.Title, &it.URL, &author, &pub, &it.IsRead, &it.IsStarred, &created); err != nil {
 			return nil, 0, err
 		}
 		if folderID.Valid {
@@ -169,11 +169,11 @@ func (r *Repo) GetItem(id int) (Item, error) {
 	var it Item
 	var folderID sql.NullInt64
 	var author, pub, created sql.NullString
-	err := r.DB.QueryRow(`SELECT it.id, it.feed_id, f.title, f.folder_id, it.title, it.url, it.author,
-		it.summary, it.content, it.published_at, it.is_read, it.is_starred, it.created_at
+	err := r.DB.QueryRow(`SELECT it.id, it.feed_id, f.title, f.site_url, f.feed_url, f.folder_id,
+		it.title, it.url, it.author, it.summary, it.content, it.published_at, it.is_read, it.is_starred, it.created_at
 		FROM items it JOIN feeds f ON f.id = it.feed_id WHERE it.id = ?`, id).
-		Scan(&it.ID, &it.FeedID, &it.FeedTitle, &folderID, &it.Title, &it.URL, &author,
-			&it.Summary, &it.Content, &pub, &it.IsRead, &it.IsStarred, &created)
+		Scan(&it.ID, &it.FeedID, &it.FeedTitle, &it.FeedSiteURL, &it.FeedURL, &folderID,
+			&it.Title, &it.URL, &author, &it.Summary, &it.Content, &pub, &it.IsRead, &it.IsStarred, &created)
 	if err == sql.ErrNoRows {
 		return it, ErrNotFound{what: "item", code: "item_not_found"}
 	}

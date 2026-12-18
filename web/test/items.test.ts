@@ -16,6 +16,8 @@ const item = (id: number) => ({
   id,
   feed_id: 1,
   feed_title: 'f',
+  feed_site_url: 'https://site.example/',
+  feed_url: 'https://feed.example/rss',
   title: `t${id}`,
   url: '',
   author: '',

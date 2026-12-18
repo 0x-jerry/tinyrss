@@ -15,7 +15,7 @@ RUN bun run build
 # ---- Backend: build the Go binary (embeds web/dist) ----
 FROM golang:1.27-alpine AS build
 WORKDIR /src
-RUN apk add --no-cache ca-certificates
+RUN apk add --no-cache ca-certificates git
 COPY go.mod go.sum ./
 RUN go mod download
 COPY --from=web /src/dist web/dist

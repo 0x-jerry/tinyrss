@@ -45,6 +45,14 @@ interface ReaderData {
   html: string
 }
 
+const feed = computed(() => {
+  const d = currentListItem.value
+  if (!d) return null
+  return feedsTree.state.feeds.find((f) => f.id === d.feed_id) ?? null
+})
+
+const currentRenderMode = computed(() => feed.value?.render_mode ?? 0)
+
 const EMPTY_READER: ReaderData = { detail: null, html: '' }
 
 const loading = ref(false)
@@ -58,9 +66,9 @@ const error = ref<string | null>(null)
 const fetched = computedAsync<ReaderData>(
   async (onCancel) => {
     const itemId = nav.state.itemId
-    // Snapshot feed render modes before awaiting: reactive reads after an await
-    // are not tracked, so this keeps a feed's mode change re-running the fetch.
-    const renderModes = new Map(feedsTree.state.feeds.map((f) => [f.id, f.render_mode]))
+    // Track only the selected feed's mode; reading the feeds collection here
+    // would refetch the article whenever a folder loads its feed list.
+    const renderMode = currentRenderMode.value
     error.value = null
     if (itemId == null) return EMPTY_READER
     let cancelled = false
@@ -71,7 +79,7 @@ const fetched = computedAsync<ReaderData>(
       const detail = await api.getItem(itemId)
       if (cancelled) return EMPTY_READER
       let html = ''
-      if (renderKind(renderModes.get(detail.feed_id) ?? 0, detail.url) === 'server') {
+      if (renderKind(renderMode, detail.url) === 'server') {
         try {
           html = await api.renderItem(itemId)
         } catch (e) {
@@ -103,12 +111,6 @@ const neighbors = computed(() => {
     prev: idx > 0 ? list[idx - 1] : null,
     next: idx < list.length - 1 ? list[idx + 1] : null,
   }
-})
-
-const feed = computed(() => {
-  const d = currentListItem.value
-  if (!d) return null
-  return feedsTree.state.feeds.find((f) => f.id === d.feed_id) ?? null
 })
 
 watch(

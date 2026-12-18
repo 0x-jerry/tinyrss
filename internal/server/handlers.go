@@ -57,7 +57,24 @@ func (s *Server) routes(mux *http.ServeMux) {
 
 
 func (s *Server) handleListFeeds(w http.ResponseWriter, r *http.Request) {
-	feedsList, err := s.repo.ListFeeds()
+	raw := strings.TrimSpace(r.URL.Query().Get("folder_id"))
+	var (
+		feedsList []repository.Feed
+		err       error
+	)
+	switch raw {
+	case "":
+		feedsList, err = s.repo.ListFeeds()
+	case "uncategorized":
+		feedsList, err = s.repo.ListFeedsByFolder(nil)
+	default:
+		id, convErr := strconv.Atoi(raw)
+		if convErr != nil || id <= 0 {
+			writeError(w, http.StatusBadRequest, codeInvalidID, "invalid id")
+			return
+		}
+		feedsList, err = s.repo.ListFeedsByFolder(&id)
+	}
 	if err != nil {
 		s.serverError(w, err)
 		return

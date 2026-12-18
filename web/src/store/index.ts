@@ -20,7 +20,7 @@ export const useStore = createGlobalState(() => {
     getSelection: () => ({ feedId: nav.state.feedId }),
     selectItem: nav.selectItem,
     onItemsChanged: () => feeds.reload(),
-    adjustUnread: (feedId, delta) => feeds.adjustUnread(feedId, delta),
+    adjustUnread: (feedId, delta, folderId) => feeds.adjustUnread(feedId, delta, folderId),
   })
   // Reload the list whenever the feed scope changes. No observer: the
   // nav composable invokes this from its scope-changing mutators.

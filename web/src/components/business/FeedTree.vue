@@ -92,22 +92,77 @@ const canReorderFolders = computed(() => !search.value.trim())
 
 const treeRef = ref<HTMLElement | null>(null)
 
+function isFolderOpen(folderId: number): boolean {
+  return expanded.value || !isCollapsed(folderId)
+}
+
+async function ensureFolder(folderId: number | null) {
+  try {
+    await feeds.loadFolder(folderId)
+  } catch (e) {
+    toast.fromError(e)
+  }
+}
+
+function syncOpenFolders() {
+  if (expanded.value) {
+    feeds.loadAllFeeds().catch((e) => toast.fromError(e))
+    return
+  }
+  for (const folder of feeds.state.folders) {
+    if (!isCollapsed(folder.id)) void ensureFolder(folder.id)
+  }
+  if (!uncategorizedCollapsed.value) void ensureFolder(null)
+}
+watch(() => feeds.state.folders, syncOpenFolders, { immediate: true })
+
+async function onFolderClick(folderId: number) {
+  const opening = isCollapsed(folderId)
+  toggleFolder(folderId)
+  if (opening) await ensureFolder(folderId)
+}
+
+async function onUncategorizedClick() {
+  const opening = uncategorizedCollapsed.value
+  toggleUncategorized()
+  if (opening) await ensureFolder(null)
+}
+
+function onSearchInput(event: Event) {
+  search.value = (event.target as HTMLInputElement).value
+  if (search.value.trim()) {
+    feeds.loadAllFeeds().catch((e) => toast.fromError(e))
+  }
+}
+
+async function revealFeed(feedId: number | null) {
+  if (feedId == null) return
+  let feed: Feed
+  try {
+    feed = await feeds.ensureFeed(feedId)
+  } catch (e) {
+    toast.fromError(e)
+    return
+  }
+  if (feed.folder_id != null) {
+    if (isCollapsed(feed.folder_id)) {
+      toggleFolder(feed.folder_id)
+      await ensureFolder(feed.folder_id)
+    }
+  } else if (uncategorizedCollapsed.value) {
+    toggleUncategorized()
+    await ensureFolder(null)
+  }
+  await nextTick()
+  treeRef.value?.querySelector<HTMLElement>('.row--feed.active')?.scrollIntoView({ block: 'nearest' })
+}
+
 // When the feeds pane becomes the active mobile screen, reveal and scroll to the
 // currently selected feed so the user lands on the context they left. A feed
 // inside a collapsed folder has no rendered row, so expand its container first,
 // then scroll once the row is on screen (after the next render).
 function revealActiveFeed() {
-  const feedId = nav.state.feedId
-  if (feedId != null) {
-    const feed = feeds.state.feeds.find((f) => f.id === feedId)
-    if (feed) {
-      if (feed.folder_id != null && isCollapsed(feed.folder_id)) toggleFolder(feed.folder_id)
-      else if (feed.folder_id == null && uncategorizedCollapsed.value) toggleUncategorized()
-    }
-  }
-  nextTick(() => {
-    treeRef.value?.querySelector<HTMLElement>('.row--feed.active')?.scrollIntoView({ block: 'nearest' })
-  })
+  void revealFeed(nav.state.feedId)
 }
 watch(
   () => props.active,
@@ -119,16 +174,10 @@ watch(
 // Scroll the feed tree so the given feed's row is visible: expand its container
 // first (a collapsed folder/group has no rendered row), clearing a name search
 // that would otherwise hide it. Used when selecting a feed from the reader.
-function scrollToFeed(feedId: number | null) {
+async function scrollToFeed(feedId: number | null) {
   if (feedId == null) return
-  const feed = feeds.state.feeds.find((f) => f.id === feedId)
-  if (!feed) return
   if (search.value.trim()) search.value = ''
-  if (feed.folder_id != null && isCollapsed(feed.folder_id)) toggleFolder(feed.folder_id)
-  else if (feed.folder_id == null && uncategorizedCollapsed.value) toggleUncategorized()
-  nextTick(() => {
-    treeRef.value?.querySelector<HTMLElement>('.row--feed.active')?.scrollIntoView({ block: 'nearest' })
-  })
+  await revealFeed(feedId)
 }
 
 defineExpose({ scrollToFeed })
@@ -331,12 +380,12 @@ const deleteMessage = computed(() => {
     </div>
 
     <div class="add">
-      <input v-model="search" class="add__input" :placeholder="t('feeds.searchPlaceholder')" :aria-label="t('feeds.searchPlaceholder')" />
+      <input :value="search" class="add__input" :placeholder="t('feeds.searchPlaceholder')" :aria-label="t('feeds.searchPlaceholder')" @input="onSearchInput" />
       <Button size="sm" :title="t('feeds.addFeed')" @click="addFeedOpen = true"><span aria-hidden="true" class="i-lucide-plus text-[16px]" /></Button>
     </div>
 
     <nav ref="treeRef" class="tree">
-      <div v-if="feeds.state.loading && !feeds.state.feeds.length" class="tree__loading" role="status" aria-live="polite">
+      <div v-if="feeds.state.loading && !feeds.state.folders.length && !feeds.state.feeds.length" class="tree__loading" role="status" aria-live="polite">
         <span aria-hidden="true" class="spin i-lucide-loader-circle" />
         {{ t('feeds.loading') }}
       </div>
@@ -363,7 +412,7 @@ const deleteMessage = computed(() => {
             }"
             :title="folderTitle(folder.id)"
             :draggable="canReorderFolders"
-            @click="toggleFolder(folder.id)"
+            @click="onFolderClick(folder.id)"
             @dragstart="onFolderDragStart(folder, $event)"
             @dragend="onDragEnd"
             @dragover.prevent="onFolderDragOver(folder.id, $event)"
@@ -376,14 +425,14 @@ const deleteMessage = computed(() => {
             />
             <span class="row__label">{{ folder.name }}</span>
             <Badge :count="folder.unread" />
-            <button v-if="folder.feeds.length" class="row__act" :title="t('feeds.renameFolder')" @click.stop="openRenameFolder({ id: folder.id, name: folder.name })">
+            <button class="row__act" :title="t('feeds.renameFolder')" @click.stop="openRenameFolder({ id: folder.id, name: folder.name })">
               <span aria-hidden="true" class="i-lucide-pencil text-[13px]" />
             </button>
             <button class="row__act row__act--danger" :title="t('feeds.deleteFolder')" @click.stop="confirmDelete('folder', folder.id, folder.name)">
               <span aria-hidden="true" class="i-lucide-trash text-[13px]" />
             </button>
           </div>
-          <div v-if="expanded || !isCollapsed(folder.id)" class="folder__feeds">
+          <div v-if="isFolderOpen(folder.id)" class="folder__feeds">
             <Tooltip
               v-for="feed in folder.feeds"
               :key="feed.id"
@@ -414,7 +463,7 @@ const deleteMessage = computed(() => {
             class="row row--inbox"
             :class="{ 'drop-target': dropTarget !== null && dropTarget.folderId === null }"
             :title="uncategorizedFolderTitle()"
-            @click="toggleUncategorized()"
+            @click="onUncategorizedClick()"
             @dragover.prevent="onDragOver(null)"
             @drop="onDrop(null)"
           >

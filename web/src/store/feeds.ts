@@ -18,17 +18,29 @@ export interface TreeShape {
   totalUnread: number
 }
 
-export function buildTree(feeds: readonly Feed[], folders: readonly Folder[]): TreeShape {
+export interface TreeShapeOptions {
+  folderUnread?: (folder: Folder, computed: number) => number
+  uncategorizedUnread?: number
+  totalFeeds?: number
+  totalUnread?: number
+}
+
+export function buildTree(
+  feeds: readonly Feed[],
+  folders: readonly Folder[],
+  options: TreeShapeOptions = {},
+): TreeShape {
   const sorted = [...feeds].sort((a, b) => a.title.localeCompare(b.title))
   const folderNodes = folders
     .map((f) => {
       const folderFeeds = sorted.filter((x) => x.folder_id === f.id)
+      const computed = folderFeeds.reduce((s, x) => s + x.unread, 0)
       return {
         id: f.id,
         name: f.name,
         sortOrder: f.sort_order,
         feeds: folderFeeds,
-        unread: folderFeeds.reduce((s, x) => s + x.unread, 0),
+        unread: options.folderUnread ? options.folderUnread(f, computed) : computed,
       }
     })
     .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -36,9 +48,9 @@ export function buildTree(feeds: readonly Feed[], folders: readonly Folder[]): T
   return {
     folderNodes,
     uncategorized,
-    uncategorizedUnread: uncategorized.reduce((s, x) => s + x.unread, 0),
-    totalFeeds: sorted.length,
-    totalUnread: feeds.reduce((s, x) => s + x.unread, 0),
+    uncategorizedUnread: options.uncategorizedUnread ?? uncategorized.reduce((s, x) => s + x.unread, 0),
+    totalFeeds: options.totalFeeds ?? sorted.length,
+    totalUnread: options.totalUnread ?? feeds.reduce((s, x) => s + x.unread, 0),
   }
 }
 
@@ -88,13 +100,18 @@ export interface FeedsTreeState {
   tree: TreeShape
   loading: boolean
   refresh: RefreshState
+  totalFeeds: number
+  totalUnread: number
 }
 
 export interface FeedsStore {
   state: DeepReadonly<FeedsTreeState>
   reload: () => Promise<void>
+  loadFolder: (folderId: number | null) => Promise<void>
+  loadAllFeeds: () => Promise<void>
+  ensureFeed: (id: number) => Promise<Feed>
   /** Adjust a feed's unread count by delta (e.g. an item marked read/unread) and rebuild derived badges. */
-  adjustUnread: (feedId: number, delta: number) => void
+  adjustUnread: (feedId: number, delta: number, folderId?: number | null) => void
   addFeed: (patch: AddFeedPatch) => Promise<Feed>
   updateFeed: (id: number, patch: UpdateFeedPatch) => Promise<void>
   deleteFeed: (id: number) => Promise<void>
@@ -112,6 +129,8 @@ export interface FeedsStore {
   exportOpmlText: () => Promise<string>
 }
 
+const UNCATEGORIZED_KEY = 'uncategorized'
+
 export function createFeedsStore(): FeedsStore {
   const raw = reactive<FeedsTreeState>({
     feeds: [],
@@ -125,12 +144,35 @@ export function createFeedsStore(): FeedsStore {
     },
     loading: false,
     refresh: { running: false, total: 0, done: 0, failed: 0, newItems: 0, currentTitle: '' },
+    totalFeeds: 0,
+    totalUnread: 0,
   })
 
-  function apply(feeds: Feed[], folders: Folder[]) {
-    raw.feeds = feeds
-    raw.folders = folders
-    raw.tree = buildTree(feeds, folders)
+  const loadedFolders = new Set<string>()
+  const pendingFolders = new Map<string, Promise<void>>()
+  const demandedFeeds = new Set<number>()
+  let allLoaded = false
+  let pendingAll: Promise<void> | null = null
+
+  function folderKey(folderId: number | null): string {
+    return folderId === null ? UNCATEGORIZED_KEY : String(folderId)
+  }
+
+  function rebuild() {
+    const folderUnread = new Map<number, number>()
+    for (const folder of raw.folders) {
+      const loadedUnread = raw.feeds
+        .filter((f) => f.folder_id === folder.id)
+        .reduce((sum, f) => sum + f.unread, 0)
+      folderUnread.set(folder.id, typeof folder.unread === 'number' ? folder.unread : loadedUnread)
+    }
+    const foldersUnread = [...folderUnread.values()].reduce((sum, n) => sum + n, 0)
+    raw.tree = buildTree(raw.feeds, raw.folders, {
+      folderUnread: (folder, computed) => folderUnread.get(folder.id) ?? computed,
+      uncategorizedUnread: Math.max(0, raw.totalUnread - foldersUnread),
+      totalFeeds: raw.totalFeeds,
+      totalUnread: raw.totalUnread,
+    })
   }
 
   function applyRefresh(r: RefreshResult) {
@@ -158,21 +200,130 @@ export function createFeedsStore(): FeedsStore {
   async function reload() {
     raw.loading = true
     try {
-      const [feeds, folders] = await Promise.all([api.listFeeds(), api.listFolders()])
-      apply(feeds, folders)
+      const [folders, stats] = await Promise.all([api.listFolders(), api.stats()])
+      raw.folders = folders
+      raw.totalFeeds = stats.feeds
+      raw.totalUnread = stats.unread
+      const validKeys = new Set(folders.map((f) => folderKey(f.id)))
+      for (const key of [...loadedFolders]) {
+        if (key !== UNCATEGORIZED_KEY && !validKeys.has(key)) loadedFolders.delete(key)
+      }
+      if (allLoaded) {
+        raw.feeds = await api.listFeeds()
+      } else if (loadedFolders.size) {
+        const groups = await Promise.all(
+          [...loadedFolders].map((key) =>
+            api.listFeeds(key === UNCATEGORIZED_KEY ? null : Number(key)),
+          ),
+        )
+        raw.feeds = groups.flat()
+      } else {
+        raw.feeds = []
+      }
+      const missing = [...demandedFeeds].filter((id) => !raw.feeds.some((f) => f.id === id))
+      if (missing.length) {
+        const fetched = await Promise.all(
+          missing.map(async (id) => {
+            try {
+              return await api.getFeed(id)
+            } catch {
+              demandedFeeds.delete(id)
+              return null
+            }
+          }),
+        )
+        raw.feeds = raw.feeds.concat(fetched.filter((f): f is Feed => f != null))
+      }
+      rebuild()
     } finally {
       raw.loading = false
     }
   }
 
+  async function loadFolder(folderId: number | null) {
+    if (allLoaded) return
+    const key = folderKey(folderId)
+    if (loadedFolders.has(key)) return
+    const pending = pendingFolders.get(key)
+    if (pending) return pending
+    const task = (async () => {
+      const fetched = await api.listFeeds(folderId)
+      raw.feeds = raw.feeds.filter((f) => f.folder_id !== folderId).concat(fetched)
+      loadedFolders.add(key)
+      rebuild()
+    })()
+    pendingFolders.set(key, task)
+    try {
+      await task
+    } finally {
+      pendingFolders.delete(key)
+    }
+  }
+
+  async function loadAllFeeds() {
+    if (allLoaded) return
+    if (pendingAll) return pendingAll
+    const task = (async () => {
+      const feeds = await api.listFeeds()
+      raw.feeds = feeds
+      allLoaded = true
+      for (const folder of raw.folders) loadedFolders.add(folderKey(folder.id))
+      loadedFolders.add(UNCATEGORIZED_KEY)
+      rebuild()
+    })()
+    pendingAll = task
+    try {
+      await task
+    } finally {
+      pendingAll = null
+    }
+  }
+
+  async function ensureFeed(id: number): Promise<Feed> {
+    const existing = raw.feeds.find((f) => f.id === id)
+    if (existing) return existing
+    demandedFeeds.add(id)
+    let feed: Feed
+    try {
+      feed = await api.getFeed(id)
+    } catch (e) {
+      demandedFeeds.delete(id)
+      throw e
+    }
+    const index = raw.feeds.findIndex((f) => f.id === id)
+    if (index >= 0) raw.feeds[index] = feed
+    else raw.feeds.push(feed)
+    rebuild()
+    return feed
+  }
+
   return {
     state: readonly(raw),
     reload,
-    adjustUnread(feedId: number, delta: number) {
+    loadFolder,
+    loadAllFeeds,
+    ensureFeed,
+    adjustUnread(feedId: number, delta: number, folderId?: number | null) {
       const feed = raw.feeds.find((f) => f.id === feedId)
-      if (!feed) return
-      feed.unread = Math.max(0, feed.unread + delta)
-      raw.tree = buildTree(raw.feeds, raw.folders)
+      if (!feed && folderId === undefined) return
+      const targetFolder = feed ? feed.folder_id : folderId ?? null
+      let applied = delta
+      if (feed) {
+        const before = feed.unread
+        feed.unread = Math.max(0, before + delta)
+        applied = feed.unread - before
+      }
+      if (targetFolder != null) {
+        const folder = raw.folders.find((f) => f.id === targetFolder)
+        if (folder) {
+          const before = typeof folder.unread === 'number'
+            ? folder.unread
+            : raw.feeds.filter((f) => f.folder_id === folder.id).reduce((sum, f) => sum + f.unread, 0)
+          folder.unread = Math.max(0, before + applied)
+        }
+      }
+      raw.totalUnread = Math.max(0, raw.totalUnread + applied)
+      rebuild()
     },
     async addFeed(patch: AddFeedPatch) {
       const feed = await api.createFeed(patch)

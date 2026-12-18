@@ -103,7 +103,20 @@ func (r *Repo) ListFeedRefs() ([]FeedRef, error) {
 }
 
 func (r *Repo) ListFeeds() ([]Feed, error) {
-	rows, err := r.DB.Query(`SELECT ` + feedCols + ` FROM feeds ORDER BY title`)
+	return r.queryFeeds(`SELECT ` + feedCols + ` FROM feeds ORDER BY title`)
+}
+
+// ListFeedsByFolder returns the feeds in one folder, or uncategorized feeds when
+// folderID is nil.
+func (r *Repo) ListFeedsByFolder(folderID *int) ([]Feed, error) {
+	if folderID == nil {
+		return r.queryFeeds(`SELECT ` + feedCols + ` FROM feeds WHERE folder_id IS NULL ORDER BY title`)
+	}
+	return r.queryFeeds(`SELECT `+feedCols+` FROM feeds WHERE folder_id = ? ORDER BY title`, *folderID)
+}
+
+func (r *Repo) queryFeeds(query string, args ...any) ([]Feed, error) {
+	rows, err := r.DB.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}

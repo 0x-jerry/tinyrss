@@ -54,7 +54,7 @@ export interface ItemsDeps {
   selectItem?: (id: number) => void
   onItemsChanged?: () => void
   /** Apply a ±1 unread-count change to the tree badge for the item's feed. */
-  adjustUnread?: (feedId: number, delta: number) => void
+  adjustUnread?: (feedId: number, delta: number, folderId?: number | null) => void
 }
 
 export interface ItemsStore {
@@ -161,7 +161,11 @@ export function createItemsStore(deps: ItemsDeps): ItemsStore {
   async function setItemRead(id: number, read: boolean) {
     const item = findItem(id)
     patch(id, { is_read: read })
-    if (item) deps.adjustUnread?.(item.feed_id, read ? -1 : 1)
+    if (item) {
+      const delta = read ? -1 : 1
+      if (item.folder_id !== undefined) deps.adjustUnread?.(item.feed_id, delta, item.folder_id)
+      else deps.adjustUnread?.(item.feed_id, delta)
+    }
     await api.setItemState(id, read ? 'read' : 'unread')
   }
   async function setItemStarred(id: number, starred: boolean) {

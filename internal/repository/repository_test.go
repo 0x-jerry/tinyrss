@@ -567,6 +567,41 @@ func TestListFeedsUsesFeedReadIndex(t *testing.T) {
 	}
 }
 
+func TestListFeedsByFolderAndFolderUnread(t *testing.T) {
+	repo := newTestRepo(t)
+	folder, err := repo.CreateFolder("Tech")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inFolder, err := repo.CreateFeed(Feed{Title: "In", FeedURL: "https://in.example/rss", FolderID: &folder.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	loose, err := repo.CreateFeed(Feed{Title: "Loose", FeedURL: "https://loose.example/rss"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.AddItems(inFolder.ID, []Item{{GUID: "a", Title: "A"}, {GUID: "b", Title: "B"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.AddItems(loose.ID, []Item{{GUID: "c", Title: "C"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	foldered, err := repo.ListFeedsByFolder(&folder.ID)
+	if err != nil || len(foldered) != 1 || foldered[0].ID != inFolder.ID {
+		t.Fatalf("foldered = %+v, err = %v", foldered, err)
+	}
+	uncategorized, err := repo.ListFeedsByFolder(nil)
+	if err != nil || len(uncategorized) != 1 || uncategorized[0].ID != loose.ID {
+		t.Fatalf("uncategorized = %+v, err = %v", uncategorized, err)
+	}
+	folders, err := repo.ListFolders()
+	if err != nil || len(folders) != 1 || folders[0].Unread != 2 {
+		t.Fatalf("folders = %+v, err = %v", folders, err)
+	}
+}
+
 func TestReorderFolders(t *testing.T) {
 	repo := newTestRepo(t)
 	a, _ := repo.CreateFolder("A")

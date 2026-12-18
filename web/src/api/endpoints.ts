@@ -34,7 +34,11 @@ function readAllQuery(feedId: number | null): string {
 
 export const api = {
   // Feeds
-  listFeeds: () => request<Feed[]>('GET', '/api/feeds'),
+  listFeeds: (folderId?: number | null) => {
+    if (folderId === undefined) return request<Feed[]>('GET', '/api/feeds')
+    const param = folderId === null ? 'uncategorized' : String(folderId)
+    return request<Feed[]>('GET', `/api/feeds?folder_id=${param}`)
+  },
   createFeed: (patch: CreateFeedPatch) => request<Feed>('POST', '/api/feeds', patch),
   discoverFeed: (url: string, proxyUrl?: string) =>
     request<DiscoveredFeed>('POST', '/api/feeds/discover', { url, proxy_url: proxyUrl }),

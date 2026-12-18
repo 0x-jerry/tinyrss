@@ -4,6 +4,7 @@ export interface Folder {
   id: number
   name: string
   sort_order: number
+  unread: number
 }
 
 export interface Feed {
@@ -37,6 +38,7 @@ export interface Item {
   id: number
   feed_id: number
   feed_title: string
+  folder_id?: number | null
   title: string
   url: string
   author: string

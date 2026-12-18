@@ -21,12 +21,25 @@ vi.mock('../src/api/endpoints', () => ({
     deleteFolder: vi.fn(),
     importOpml: vi.fn(),
     exportOpml: vi.fn(),
+    stats: vi.fn(),
+    getFeed: vi.fn(),
   },
 }))
 
 function withFeedsTree(feeds: Feed[], folders: Folder[] = []) {
-  vi.mocked(api.listFeeds).mockResolvedValue(feeds)
+  vi.mocked(api.listFeeds).mockReset()
+  vi.mocked(api.listFolders).mockReset()
+  vi.mocked(api.stats).mockReset()
+  vi.mocked(api.listFeeds).mockImplementation(async (folderId?: number | null) => {
+    if (folderId === undefined) return feeds
+    return feeds.filter((f) => f.folder_id === folderId)
+  })
   vi.mocked(api.listFolders).mockResolvedValue(folders)
+  vi.mocked(api.stats).mockResolvedValue({
+    feeds: feeds.length,
+    items: 0,
+    unread: feeds.reduce((sum, f) => sum + f.unread, 0),
+  })
   return createFeedsStore()
 }
 
@@ -40,8 +53,8 @@ describe('feedsTree provider import/export', () => {
 
     expect(added).toBe(3)
     expect(api.importOpml).toHaveBeenCalledWith(expect.any(FormData))
-    // reload() pulls feeds+folders after import.
-    expect(api.listFeeds).toHaveBeenCalled()
+    // reload() refreshes folder metadata; no folder is open, so no feeds load.
+    expect(api.listFeeds).not.toHaveBeenCalled()
     expect(api.listFolders).toHaveBeenCalled()
   })
 
@@ -64,7 +77,7 @@ describe('feedsTree provider import/export', () => {
 
     expect(created).toBe(feed)
     expect(api.createFeed).toHaveBeenCalledWith({ feed_url: 'https://x.example/rss', folder_id: 3 })
-    expect(api.listFeeds).toHaveBeenCalled()
+    expect(api.listFolders).toHaveBeenCalled()
   })
 
   it('updates a feed and reloads the tree', async () => {
@@ -83,14 +96,15 @@ describe('feedsTree provider import/export', () => {
     await provider.updateFeed(10, patch)
 
     expect(api.updateFeed).toHaveBeenCalledWith(10, patch)
-    expect(api.listFeeds).toHaveBeenCalled()
+    expect(api.listFolders).toHaveBeenCalled()
   })
 
   it('sets the render mode on a feed and reflects it in state', async () => {
-    const feed = { id: 7, render_mode: 0 } as Feed
+    const feed = { id: 7, folder_id: null, render_mode: 0 } as Feed
     vi.mocked(api.setFeedRenderMode).mockResolvedValue({ ...feed, render_mode: 1 })
     const provider = withFeedsTree([feed])
     await provider.reload()
+    await provider.loadFolder(null)
 
     await provider.setRenderMode(7, 1)
 
@@ -99,10 +113,11 @@ describe('feedsTree provider import/export', () => {
   })
 
   it('persists server render mode', async () => {
-    const feed = { id: 8, render_mode: 0 } as Feed
+    const feed = { id: 8, folder_id: null, render_mode: 0 } as Feed
     vi.mocked(api.setFeedRenderMode).mockResolvedValue({ ...feed, render_mode: 2 })
     const provider = withFeedsTree([feed])
     await provider.reload()
+    await provider.loadFolder(null)
 
     await provider.setRenderMode(8, 2)
 
@@ -139,8 +154,8 @@ describe('feedsTree provider import/export', () => {
 
     expect(api.refreshAllFeeds).toHaveBeenCalled()
     expect(api.refreshProgress).toHaveBeenCalledTimes(2)
-    // reload() pulls feeds+folders once the job is idle.
-    expect(api.listFeeds).toHaveBeenCalled()
+    // reload() refreshes folders once the job is idle.
+    expect(api.listFolders).toHaveBeenCalled()
     expect(provider.state.refresh).toMatchObject({ running: false, total: 2, done: 2, failed: 0 })
   })
 
@@ -192,8 +207,8 @@ describe('feedsTree provider import/export', () => {
     await provider.resumeRefresh()
 
     expect(api.refreshProgress).toHaveBeenCalledTimes(2)
-    // reload() pulls feeds+folders once the resumed job is idle.
-    expect(api.listFeeds).toHaveBeenCalled()
+    // reload() refreshes folders once the resumed job is idle.
+    expect(api.listFolders).toHaveBeenCalled()
     expect(provider.state.refresh).toMatchObject({ running: false, total: 3, done: 3 })
   })
 })
@@ -231,9 +246,11 @@ describe('feedsTree adjustUnread', () => {
       { id: 2, title: 'B', folder_id: 10, unread: 2 },
       { id: 3, title: 'C', folder_id: null, unread: 4 },
     ] as Feed[]
-    const folders = [{ id: 10, name: 'F', sort_order: 0 }] as Folder[]
+    const folders = [{ id: 10, name: 'F', sort_order: 0, unread: 7 }] as Folder[]
     const provider = withFeedsTree(feeds, folders)
     await provider.reload()
+    await provider.loadFolder(10)
+    await provider.loadFolder(null)
 
     // Marking an item read on feed 1: its row, folder, and grand total all drop by 1.
     provider.adjustUnread(1, -1)
@@ -254,11 +271,43 @@ describe('feedsTree adjustUnread', () => {
   })
 
   it('ignores unknown feed ids', async () => {
-    const provider = withFeedsTree([{ id: 1, title: 'A', unread: 2 }] as Feed[])
+    const provider = withFeedsTree([{ id: 1, title: 'A', folder_id: null, unread: 2 }] as Feed[])
     await provider.reload()
+    await provider.loadFolder(null)
 
     provider.adjustUnread(999, -1)
     expect(provider.state.feeds[0].unread).toBe(2)
     expect(provider.state.tree.totalUnread).toBe(2)
+  })
+})
+
+describe('feedsTree lazy folder loading', () => {
+  it('loads only the folder that is opened', async () => {
+    const folders = [
+      { id: 1, name: 'A', sort_order: 0, unread: 1 },
+      { id: 2, name: 'B', sort_order: 1, unread: 2 },
+    ] as Folder[]
+    const feeds = [
+      { id: 1, title: 'A1', folder_id: 1, unread: 1 },
+      { id: 2, title: 'B1', folder_id: 2, unread: 2 },
+    ] as Feed[]
+    const provider = withFeedsTree(feeds, folders)
+
+    await provider.reload()
+    expect(api.listFeeds).not.toHaveBeenCalled()
+    expect(provider.state.feeds).toEqual([])
+
+    await provider.loadFolder(1)
+    expect(api.listFeeds).toHaveBeenCalledTimes(1)
+    expect(api.listFeeds).toHaveBeenLastCalledWith(1)
+    expect(provider.state.feeds.map((f) => f.id)).toEqual([1])
+
+    await provider.reload()
+    expect(api.listFeeds).toHaveBeenCalledTimes(2)
+    expect(api.listFeeds).toHaveBeenLastCalledWith(1)
+
+    await provider.loadAllFeeds()
+    expect(api.listFeeds).toHaveBeenLastCalledWith()
+    expect(provider.state.feeds.map((f) => f.id)).toEqual([1, 2])
   })
 })

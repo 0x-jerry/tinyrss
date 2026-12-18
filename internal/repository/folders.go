@@ -13,7 +13,10 @@ func (r *Repo) CreateFolder(name string) (Folder, error) {
 }
 
 func (r *Repo) ListFolders() ([]Folder, error) {
-	rows, err := r.DB.Query(`SELECT id, name, sort_order FROM folders ORDER BY sort_order, name`)
+	rows, err := r.DB.Query(`SELECT f.id, f.name, f.sort_order,
+		COALESCE((SELECT COUNT(*) FROM feeds fd JOIN items i ON i.feed_id = fd.id
+			WHERE fd.folder_id = f.id AND i.is_read = 0), 0)
+		FROM folders f ORDER BY f.sort_order, f.name`)
 	if err != nil {
 		return nil, err
 	}
@@ -21,7 +24,7 @@ func (r *Repo) ListFolders() ([]Folder, error) {
 	out := []Folder{}
 	for rows.Next() {
 		var f Folder
-		if err := rows.Scan(&f.ID, &f.Name, &f.SortOrder); err != nil {
+		if err := rows.Scan(&f.ID, &f.Name, &f.SortOrder, &f.Unread); err != nil {
 			return nil, err
 		}
 		out = append(out, f)

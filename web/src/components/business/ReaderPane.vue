@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import DOMPurify from 'dompurify'
 import { computedAsync } from '@vueuse/core'
 import { useStore } from '../../store'
@@ -110,6 +110,18 @@ const feed = computed(() => {
   if (!d) return null
   return feedsTree.state.feeds.find((f) => f.id === d.feed_id) ?? null
 })
+
+watch(
+  () => {
+    const item = currentListItem.value
+    return item && !feed.value ? item.feed_id : null
+  },
+  (feedId) => {
+    if (feedId == null) return
+    feedsTree.ensureFeed(feedId).catch((e) => toast.fromError(e))
+  },
+  { immediate: true },
+)
 
 // Clicking the feed title selects that feed (its article list becomes the scope).
 function onFeedTitleClick() {

@@ -21,6 +21,7 @@ type Folder struct {
 	ID        int    `json:"id"`
 	Name      string `json:"name"`
 	SortOrder int    `json:"sort_order"`
+	Unread    int    `json:"unread"`
 }
 
 type Feed struct {
@@ -70,6 +71,7 @@ type Item struct {
 	ID          int    `json:"id"`
 	FeedID      int    `json:"feed_id"`
 	FeedTitle   string `json:"feed_title"`
+	FolderID    *int   `json:"folder_id"`
 	GUID        string `json:"-"`
 	Title       string `json:"title"`
 	URL         string `json:"url"`

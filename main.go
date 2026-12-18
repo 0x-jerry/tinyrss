@@ -48,7 +48,7 @@ func main() {
 
 	errCh := make(chan error, 1)
 	go func() { errCh <- httpSrv.ListenAndServe() }()
-	log.Printf("tinyrss listening on %s", cfg.Addr)
+	log.Printf("tinyrss listening on http://%s", cfg.Addr)
 
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)

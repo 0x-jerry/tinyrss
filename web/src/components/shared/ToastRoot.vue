@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, type ComponentPublicInstance } from 'vue'
-import { useToast } from '../../composables/useToast'
+import { TOAST_DURATION, useToast } from '../../composables/useToast'
 
 const GAP = 8
 
-const { toasts } = useToast()
+const { toasts, pause, resume } = useToast()
 const heights = reactive<Record<number, number>>({})
 const elements = new Map<number, HTMLElement>()
 
@@ -70,6 +70,7 @@ const containerStyle = computed(() => {
   return {
     '--stack-height': `${stackHeight}px`,
     '--expanded-height': `${expandedHeight}px`,
+    '--toast-duration': `${TOAST_DURATION}ms`,
   }
 })
 </script>
@@ -81,6 +82,8 @@ const containerStyle = computed(() => {
     class="toasts"
     aria-live="polite"
     :style="containerStyle"
+    @mouseenter="pause"
+    @mouseleave="resume"
   >
     <div
       v-for="t in stack"
@@ -110,11 +113,13 @@ const containerStyle = computed(() => {
   transition: height 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .toast {
+  position: relative;
   grid-area: 1 / 1;
   align-self: start;
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  overflow: hidden;
   padding: 11px 14px;
   border-radius: 12px;
   color: var(--on-accent);
@@ -129,6 +134,9 @@ const containerStyle = computed(() => {
 .toasts:hover {
   height: var(--expanded-height);
 }
+.toasts:hover .toast::before {
+  animation-play-state: paused;
+}
 .toasts:hover .toast:not(.toast-leave-active):not(.toast-enter-active) {
   opacity: 1;
   transform: translateY(var(--expand-y)) scale(1);
@@ -138,10 +146,23 @@ const containerStyle = computed(() => {
   opacity: 0;
   transform: translateX(24px) scale(0.96);
 }
+.toast::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--toast-progress);
+  transform-origin: left;
+  animation: toast-progress var(--toast-duration) linear forwards;
+}
 .toast--error {
+  --toast-progress: color-mix(in srgb, var(--danger) 55%, white);
   background: var(--danger);
 }
 .toast--success {
+  --toast-progress: color-mix(in srgb, var(--success) 55%, white);
   background: var(--success);
 }
 .toast__icon {
@@ -153,6 +174,14 @@ const containerStyle = computed(() => {
 .toast__message {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .toasts,

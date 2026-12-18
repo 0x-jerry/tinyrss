@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useStore } from '../store'
-import { useApiToast } from '../api/useApiToast'
+import { useToast } from '../composables/useToast'
 import { useI18n } from '../i18n/useI18n'
 import type { Locale } from '../i18n'
 import LoginForm from '../components/shared/LoginForm.vue'
@@ -11,7 +11,7 @@ import Select, { type SelectOption } from '../components/shared/Select.vue'
 
 const { auth } = useStore()
 const router = useRouter()
-const toast = useApiToast()
+const toast = useToast()
 const { t, locale, setLocale } = useI18n()
 const checking = ref(true)
 

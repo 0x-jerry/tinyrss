@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useStore } from '../../store'
-import { useApiToast } from '../../api/useApiToast'
+import { useToast } from '../../composables/useToast'
 import { api } from '../../api/endpoints'
 import { useLoading } from '../../composables/useLoading'
 import { useI18n } from '../../i18n/useI18n'
@@ -17,7 +17,7 @@ export interface AddFeedModalProps {
 const props = defineProps<AddFeedModalProps>()
 
 const { feeds } = useStore()
-const toast = useApiToast()
+const toast = useToast()
 const { t } = useI18n()
 
 const open = defineModel<boolean>({ default: false })

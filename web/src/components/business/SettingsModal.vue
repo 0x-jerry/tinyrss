@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useStore } from '../../store'
 import type { ThemeMode } from '../../store/theme'
-import { useApiToast } from '../../api/useApiToast'
+import { useToast } from '../../composables/useToast'
 import { useLoading } from '../../composables/useLoading'
 import { api } from '../../api/endpoints'
 import { durationToSeconds, formatDateTime, secondsToDuration, type DurationUnit } from '../../helpers'
@@ -16,7 +16,7 @@ import DurationInput from '../shared/DurationInput.vue'
 import Select, { type SelectOption } from '../shared/Select.vue'
 
 const { feeds, theme } = useStore()
-const toast = useApiToast()
+const toast = useToast()
 const { t, locale, setLocale, intlLocale } = useI18n()
 
 const themeOptions = computed<SelectOption<ThemeMode>[]>(() => [

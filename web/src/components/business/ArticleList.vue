@@ -8,14 +8,14 @@ import type { FeedItem } from '../../types/models'
 import Button from '../shared/Button.vue'
 import EmptyState from '../shared/EmptyState.vue'
 import SiteFavicon from '../shared/SiteFavicon.vue'
-import { useApiToast } from '../../api/useApiToast'
+import { useToast } from '../../composables/useToast'
 import { useI18n } from '../../i18n/useI18n'
 import { useLoading } from '../../composables/useLoading'
 import { nearestScrollTop } from '../../utils/scrollIntoViewNearest'
 
 const { items, feeds } = useStore()
 const nav = useViewNav()
-const toast = useApiToast()
+const toast = useToast()
 const { t, intlLocale } = useI18n()
 
 export interface ArticleListProps {

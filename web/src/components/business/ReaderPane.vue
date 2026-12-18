@@ -4,7 +4,7 @@ import DOMPurify from 'dompurify'
 import { computedAsync } from '@vueuse/core'
 import { useStore } from '../../store'
 import { useViewNav } from '../../composables/useViewNav'
-import { useApiToast } from '../../api/useApiToast'
+import { useToast } from '../../composables/useToast'
 import { api } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
 import { errorMessage } from '../../i18n/errors'
@@ -25,7 +25,7 @@ const emit = defineEmits<ReaderPaneEmits>()
 
 const { items, feeds: feedsTree } = useStore()
 const nav = useViewNav()
-const toast = useApiToast()
+const toast = useToast()
 const { t, intlLocale } = useI18n()
 
 async function move(step: number) {

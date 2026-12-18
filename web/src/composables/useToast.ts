@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { reactive, readonly } from 'vue'
 import { errorMessage } from '../i18n/errors'
 
 export interface Toast {
@@ -7,28 +7,25 @@ export interface Toast {
   message: string
 }
 
-// Module-scoped so any component can push toasts; App.vue renders the list.
-export const toastStore = reactive<{ list: Toast[] }>({ list: [] })
+const state = reactive<{ list: Toast[] }>({ list: [] })
+const toasts = readonly(state.list)
 
 let nextId = 1
 
 function push(kind: Toast['kind'], message: string) {
   const id = nextId++
-  toastStore.list.push({ id, kind, message })
+  state.list.push({ id, kind, message })
   setTimeout(() => {
-    const i = toastStore.list.findIndex((t) => t.id === id)
-    if (i >= 0) toastStore.list.splice(i, 1)
+    const i = state.list.findIndex((t) => t.id === id)
+    if (i >= 0) state.list.splice(i, 1)
   }, 3500)
 }
 
-export function useApiToast() {
+export function useToast() {
   return {
+    toasts,
     error: (message: string) => push('error', message),
     success: (message: string) => push('success', message),
     fromError: (e: unknown) => push('error', errorMessage(e)),
   }
-}
-
-export function useToastStore() {
-  return toastStore
 }

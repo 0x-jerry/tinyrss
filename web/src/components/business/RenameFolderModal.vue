@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useStore } from '../../store'
-import { useApiToast } from '../../api/useApiToast'
+import { useToast } from '../../composables/useToast'
 import { useLoading } from '../../composables/useLoading'
 import { useI18n } from '../../i18n/useI18n'
 import Modal from '../shared/Modal.vue'
@@ -16,7 +16,7 @@ const props = defineProps<RenameFolderModalProps>()
 const open = defineModel<boolean>({ default: false })
 
 const { feeds } = useStore()
-const toast = useApiToast()
+const toast = useToast()
 const { t } = useI18n()
 
 const name = ref('')

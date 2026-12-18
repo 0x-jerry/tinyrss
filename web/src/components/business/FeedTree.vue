@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useStore } from '../../store'
 import { buildTree, moveFolderOrder } from '../../store/feeds'
 import { useViewNav } from '../../composables/useViewNav'
-import { useApiToast } from '../../api/useApiToast'
+import { useToast } from '../../composables/useToast'
 import { useI18n } from '../../i18n/useI18n'
 import { useFeedFolds } from '../../composables/useFeedFolds'
 import { useLoading } from '../../composables/useLoading'
@@ -36,7 +36,7 @@ const emit = defineEmits<FeedTreeEmits>()
 
 const { auth, feeds } = useStore()
 const nav = useViewNav()
-const toast = useApiToast()
+const toast = useToast()
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()

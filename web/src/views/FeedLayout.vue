@@ -2,14 +2,14 @@
 import { computed, onMounted, ref } from 'vue'
 import { useIntervalFn, useMediaQuery } from '@vueuse/core'
 import { useStore } from '../store'
-import { useApiToast } from '../api/useApiToast'
+import { useToast } from '../composables/useToast'
 import { useViewNav, type ViewState } from '../composables/useViewNav'
 import FeedTree from '../components/business/FeedTree.vue'
 import ArticleList from '../components/business/ArticleList.vue'
 import ReaderPane from '../components/business/ReaderPane.vue'
 
 const { feeds, items } = useStore()
-const toast = useApiToast()
+const toast = useToast()
 const nav = useViewNav()
 const isMobile = useMediaQuery('(max-width: 768px)')
 
